@@ -445,4 +445,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    print(VERSION) if "--version" in sys.argv else main()

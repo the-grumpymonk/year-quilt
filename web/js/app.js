@@ -146,7 +146,7 @@ function askDay(date) {
     const k = Math.min(devicePixelRatio || 1, 2); pv.width = pv.height = 124 * k; const c = pv.getContext('2d');
     if (d.feeling) drawSquare(c, Q.makeSquare(d), 124 * k, date);
     else { c.fillStyle = '#48675a'; c.fillRect(0, 0, 124 * k, 124 * k); c.strokeStyle = 'rgba(243,240,222,.8)'; c.lineWidth = 1.6 * k; c.setLineDash([9 * k, 5 * k]); c.strokeRect(13 * k, 13 * k, 98 * k, 98 * k); }
-    pw.textContent = d.feeling ? 'The weather picks the fabrics, the feeling picks the pattern, and what filled the day picks the prints.' : 'Pick how it felt and the square appears here.'; go.disabled = !d.feeling;
+    pw.textContent = d.milestone && d.feeling ? HELP[d.milestone.kind][1] : d.feeling ? 'The weather picks the fabrics, the feeling picks the pattern, and what filled the day picks the prints.' : 'Pick how it felt and the square appears here.'; go.disabled = !d.feeling;
   };
   const drawFeel = () => {
     const had = feel.contains(document.activeElement) ? [...feel.children].indexOf(document.activeElement) : -1;
@@ -220,7 +220,7 @@ function sew(n, e, from, done) {
     // whip stitches around the edge, one after another, needle leading
     const p = Math.min(1, (t - IN) / SEW) * total, at = i => { const a = Math.min(3, Math.floor(i / per)), u = (i - a * per) / per, x = P[a], y = P[(a + 1) % 4]; return [x[0] + (y[0] - x[0]) * u, y[1] * u + x[1] * (1 - u), a]; }, side = Math.hypot(ux, uy), L = side * .045;
     c.lineCap = 'round'; for (let i = 0; i < Math.floor(p); i++) { const [x, y, a] = at(i + .5), dir = [[0, 1], [-1, 0], [0, -1], [1, 0]][a], w = [dir[1] * .55, dir[0] * .55]; for (const [o, s2, lw] of [[side * .008, 'rgba(0,0,0,.4)', .022], [0, col, .018]]) { c.strokeStyle = s2; c.lineWidth = side * lw; c.beginPath(); c.moveTo(x - (dir[0] + w[0]) * L + o, y - (dir[1] + w[1]) * L + o); c.lineTo(x + (dir[0] + w[0]) * L + o, y + (dir[1] + w[1]) * L + o); c.stroke(); } }
-    if (p < total) { const [x, y, a] = at(p), dip = Math.abs(Math.sin(p * Math.PI)), dir = [[0, 1], [-1, 0], [0, -1], [1, 0]][a], ex = x - dir[0] * L * 3 * dip, ey = y - dir[1] * L * 3 * dip, ang = Math.atan2(dir[1], dir[0]) - .7; const [lx, ly] = at(Math.max(0, Math.floor(p) - .5)); c.strokeStyle = col; c.lineWidth = side * .013; c.beginPath(); c.moveTo(lx, ly); c.quadraticCurveTo((lx + ex) / 2, (ly + ey) / 2 + side * .07, ex - Math.cos(ang) * side * .2, ey - Math.sin(ang) * side * .2); c.stroke(); needle(c, ex - Math.cos(ang) * side * .22, ey - Math.sin(ang) * side * .22, ang, side / 340); }
+    if (p < total) { const [x, y, a] = at(p), dip = Math.abs(Math.sin(p * Math.PI)), dir = [[0, 1], [-1, 0], [0, -1], [1, 0]][a], ex = x - dir[0] * L * 3 * dip, ey = y - dir[1] * L * 3 * dip, ang = Math.atan2(dir[1], dir[0]) - .7; const [lx, ly] = at(Math.max(0, Math.floor(p) - .5)); c.strokeStyle = col; c.lineWidth = side * .013; c.beginPath(); c.moveTo(lx, ly); c.quadraticCurveTo((lx + ex) / 2, (ly + ey) / 2 + side * .07, ex - Math.cos(ang) * side * .2, ey - Math.sin(ang) * side * .2); c.stroke(); needle(c, ex - Math.cos(ang) * side * .22, ey - Math.sin(ang) * side * .22, ang, side / 210); }
     if (t > IN + SEW + .35) finish();
   };
   kick();
@@ -249,7 +249,10 @@ async function settings() {
     h('div', { class: 'row' }, h('a', { class: 'btn', href: 'api/export', download: '' }, 'Save a copy'), h('button', { class: 'btn', onclick: picture }, 'Save a picture')), h('p', { class: 'soft' }, h('br'), 'Copies go to your Downloads folder. The quilt itself is kept in ', r.file.replace(/\/year-quilt\.json$/, ''), '.'), err]);
   drawPlace(); drawThread();
 }
-function picture() { sheet.top.toBlob(b => { const a = h('a', { href: URL.createObjectURL(b), download: `year-quilt-${S.year}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); }
+function picture() {
+  const f = document.createElement('canvas'), c = f.getContext('2d'); f.width = sheet.top.width; f.height = sheet.top.height; sheet.outline(c, S.q.count, 0); c.clip(); c.drawImage(sheet.top, 0, 0);
+  f.toBlob(b => { const a = h('a', { href: URL.createObjectURL(b), download: `year-quilt-${S.year}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('The picture is in your Downloads folder.'); });
+}
 
 // ---------------------------------------------------------------- mouse and keys on the cloth
 function hands() {
