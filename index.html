@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year Quilt</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<canvas id="cloth" tabindex="0" role="application" aria-label="Your quilt. Use the arrow keys to move from square to square, and Enter to open one."></canvas>
+<canvas id="sewing" aria-hidden="true"></canvas>
+<header>
+  <h1>Year Quilt</h1>
+  <nav id="years" aria-label="Which year"><button id="yback" aria-label="Year before">&lsaquo;</button><span id="year"></span><button id="ynext" aria-label="Year after">&rsaquo;</button></nav>
+  <p id="now"></p>
+  <span class="gap"></span>
+  <button id="sampleBtn" class="plain">See a sample year</button>
+  <button id="settingsBtn" class="plain">Settings</button>
+</header>
+<div id="banner" hidden><b>Sample year.</b> <span>Every day here is made up. Your own quilt is safe and separate.</span> <button id="leaveSample">Back to my quilt</button></div>
+<div id="dock"><p id="hint"></p><div><button id="todayBtn" class="main"></button><button id="yesterdayBtn" class="plain">Add yesterday</button></div></div>
+<div id="tip" hidden></div>
+<aside id="panel" hidden aria-labelledby="ptitle"><div id="pbody"></div></aside>
+<p id="toast" role="status" aria-live="polite"></p>
+<noscript>Year Quilt needs JavaScript to draw the quilt.</noscript>
+</body>
+</html>
