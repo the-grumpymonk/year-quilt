@@ -12,7 +12,7 @@ export class Cloth {
     this.on = new Uint8Array(N); this.p = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.o = new Float32Array(N * 3);
     this.w = new Float32Array(N); this.n = new Float32Array(N * 3);
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.on[r * COLS + c] = r <= W * 2 || c <= tab ? 1 : 0;
-    this.build(); this.reset(); this.grab = null; this.time = 0; this.quiet = 0; this.still = 0; this.awake = true; this.acc = 0; this.breeze = 0;
+    this.build(); this.reset(); this.grab = null; this.time = 0; this.quiet = 0; this.still = 0; this.awake = true; this.acc = 0; this.breeze = 0; this.nap = 14;         // seconds left alone before it is simply still
   }
   build() {
     const links = [], tris = [], id = (r, c) => r * COLS + c, ok = (r, c) => r >= 0 && c >= 0 && r < ROWS && c < COLS && this.on[id(r, c)];
@@ -81,15 +81,15 @@ export class Cloth {
     for (let j = 0, i = 0; i < N; i++, j += 3) if (w[i]) { v[j] = (p[j] - o[j]) / dt; v[j + 1] = (p[j + 1] - o[j + 1]) / dt; v[j + 2] = (p[j + 2] - o[j + 2]) / dt; }
   }
   /** move on by `dt` seconds. Returns false once the cloth has come to rest. */
-  advance(dt) {
+  advance(dt, passed = dt) {              // `passed` is real time, so a slow phone doesn't sway for longer than a fast one
     if (!this.awake) return false;
     this.acc = Math.min(this.acc + dt, 1 / 20);
-    this.quiet = this.grab ? 0 : this.quiet + dt; this.breeze *= Math.exp(-dt * .55);
+    this.quiet = this.grab ? 0 : this.quiet + passed; this.breeze *= Math.exp(-dt * .55);
     const damp = .9 + Math.min(7, Math.max(0, this.quiet - 2) * .9);  // the longer it's left alone, the calmer it gets
     while (this.acc >= STEP) { this.step(damp); this.acc -= STEP; }
     let sum = 0; const v = this.v; for (let j = 0; j < v.length; j++) sum += v[j] * v[j];
     this.motion = Math.sqrt(sum / this.w.length); this.still = this.motion < .05 && !this.grab ? this.still + dt : 0;
-    if (this.still > .4 || (this.quiet > 14 && !this.grab)) { this.awake = false; v.fill(0); }
+    if (this.still > .4 || (this.quiet > this.nap && !this.grab)) { this.awake = false; v.fill(0); }
     return this.awake;
   }
   normals() {

@@ -3,7 +3,7 @@
 import http.client, json, os, pathlib, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 48050
-SQ = {"block": "star", "turn": 0, "fabrics": ["cream", "sage", "fern"], "prints": ["plain", "dots", "plain"], "scale": 1, "season": "winter"}
+SQ = {"block": "star", "turn": 0, "fabrics": ["cream", "sage", "fern"], "prints": ["plain", "dots", "plain"], "scale": 1, "season": "winter"}      # what version 1 used to send
 DAY = {"feeling": "good", "filled": ["work"], "note": "hello", "milestone": None, "weather": {"kind": "clear", "temp": "cold", "source": "hand"}, "square": SQ}
 
 class T(unittest.TestCase):
@@ -30,8 +30,8 @@ class T(unittest.TestCase):
         out = subprocess.run(["ss", "-ltnH", f"sport = :{PORT}"], capture_output=True, text=True).stdout
         self.assertIn(f"127.0.0.1:{PORT}", out); self.assertNotIn(f"0.0.0.0:{PORT}", out)
     def test_nonsense_is_refused(self):
-        for date, change in (("2027-01-06", {}), ("2027-02-30", {}), ("2027-01-05", {"feeling": "x"}), ("2027-01-05", {"filled": ["x"]}), ("2027-01-05", {"feeling": []}), ("2027-01-05", {"square": {**SQ, "fabrics": ["neon"] * 3}}),
-                             ("2027-01-05", {"square": {**SQ, "turn": 1e999}}), ("2027-01-05", {"weather": {"kind": {}}}), ("2027-01-05", {"note": 4}), ("2027-01-05", {"milestone": {"kind": "party"}})):
+        for date, change in (("2027-01-06", {}), ("2027-02-30", {}), ("2027-01-05", {"feeling": "x"}), ("2027-01-05", {"filled": ["x"]}), ("2027-01-05", {"feeling": []}), ("2027-01-05", {"mark": "party"}), ("2027-01-05", {"mark": []}),
+                             ("2027-01-05", {"weather": {"kind": {}}}), ("2027-01-05", {"note": 4}), ("2027-01-05", {"milestone": {"kind": "party"}})):
             s, b = self.ask("POST", f"/api/day/{date}", {**DAY, **change}); self.assertEqual(s, 400, (date, change, b)); self.assertIn("error", json.loads(b))
         self.assertEqual(self.ask("POST", "/api/day/2027-01-05", [1])[0], 400); self.assertEqual(self.ask("POST", "/api/day/2027-01-05", {"note": "x" * 70000})[0], 400)
         for p in ("/../server.py", "/%2e%2e/server.py", "/..%2fserver.py", "//etc/passwd"): self.assertEqual(self.ask("GET", p)[0], 404)
@@ -47,6 +47,11 @@ class T(unittest.TestCase):
     def test_sobriety_never_resets(self):
         self.ask("POST", "/api/day/2027-01-02", {**DAY, "milestone": {"kind": "sobriety", "label": ""}}); self.ask("POST", "/api/day/2027-01-04", {**DAY, "mend": True}); self.ask("POST", "/api/day/2027-01-05", {**DAY, "milestone": {"kind": "sobriety", "label": "again"}})
         self.assertEqual(self.saved()["sobriety"]["start"], "2027-01-02")
+    def test_old_entries_and_palette(self):
+        old = {"date": "2027-01-03", **DAY, "mend": False, "sewn": "2027-01-03T20:00:00-06:00", "changed": "2027-01-03T20:00:00-06:00"}; f = self.dir / "year-quilt.json"; d = self.saved(); d["days"]["2027-01-03"] = old; f.write_text(json.dumps(d)); before = f.read_bytes()
+        self.assertEqual(json.loads(self.ask("GET", "/api/state")[1])["days"]["2027-01-03"], old); self.assertEqual(f.read_bytes(), before)
+        self.assertEqual(self.ask("POST", "/api/settings", {"palette": "neon"})[0], 400); self.assertEqual(self.ask("POST", "/api/settings", {"palette": "dusk"})[0], 200); self.assertEqual(self.saved()["settings"]["palette"], "dusk"); self.assertEqual(self.saved()["days"]["2027-01-03"], old)
+        self.assertEqual(self.ask("POST", "/api/day/2027-01-05", {**DAY, "mark": "hard"})[0], 200); self.assertEqual(self.saved()["days"]["2027-01-05"]["mark"], "hard"); self.assertNotIn("square", self.saved()["days"]["2027-01-05"])
     def test_offline_weather(self):
         self.ask("POST", "/api/settings", {"place": {"name": "T", "lat": 12.3456, "lon": 65.4321}}); self.assertEqual(self.saved()["settings"]["place"], {"name": "T", "lat": 12.3, "lon": 65.4})
         self.assertEqual(json.loads(self.ask("GET", "/api/weather?date=2027-01-05")[1]), {"ok": False})
