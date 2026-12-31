@@ -1,5 +1,5 @@
 // A made-up year, so the finished quilt can be seen. None of this is ever saved.
-import { rng, daysIn, dateOf, tempBand, makeSquare, seasonOf } from './square.js';
+import { rng, daysIn, dateOf, tempBand, seasonOf } from './square.js';
 
 const NOTES = {
   joyful: ['Laughed until it hurt.', 'The whole table sang, badly.', 'Best afternoon in a long while.', 'Danced in the kitchen.'],
@@ -15,6 +15,7 @@ export function sampleYear(year) {
     41: ['birthday', 'A made-up friend turned 40', 'joyful'], 83: ['newjob', 'First day at the garden shop', 'good'], 152: ['moving', 'Keys to the blue house', 'joyful'],
     201: ['loss', 'A made-up grandfather', 'sad'], 236: ['birthday', 'Cake in the backyard', 'joyful'], 264: ['sobriety', 'Two hundred days', 'calm'], 300: ['custom', 'Finished the long trail', 'joyful'],
   };
+  const marks = { 24: ['hard', 'worried'], 100: ['remember', 'joyful'], 131: ['hard', 'frustrated'], 189: ['remember', 'good'], 222: ['remember', 'calm'], 283: ['hard', 'sad'], 341: ['remember', 'joyful'], 359: ['remember', 'joyful'] };
   const start = 65, slip = 178; let drift = 0, mood = 1.5, last = '';
   for (let n = 1; n <= count; n++) {
     const date = dateOf(year, n), s = seasonOf(date); drift = drift * .72 + (r() - .5) * 17;
@@ -25,10 +26,11 @@ export function sampleYear(year) {
     if (feeling === last && r() < .35) feeling = f[1 + Math.floor(r() * 3)]; last = feeling;
     const dow = new Date(date + 'T12:00Z').getUTCDay(), pool = dow === 0 || dow === 6 ? ['family', 'friends', 'rest', 'outdoors', 'making', 'chores'] : ['work', 'work', 'family', 'learning', 'chores', 'travel', 'health'];
     const filled = [...new Set([pool[Math.floor(r() * pool.length)], ...(r() < .4 ? [pool[Math.floor(r() * pool.length)]] : [])])].sort();
-    const e = { date, feeling, filled, note: r() < .45 ? NOTES[feeling][Math.floor(r() * NOTES[feeling].length)] : '', milestone: null, mend: n === slip, weather: { kind, temp: tempBand(high), high, low: high - 12 - Math.floor(r() * 12), source: 'history' } };
+    const e = { date, feeling, filled, note: r() < .45 ? NOTES[feeling][Math.floor(r() * NOTES[feeling].length)] : '', milestone: null, mark: null, mend: n === slip, weather: { kind, temp: tempBand(high), high, low: high - 12 - Math.floor(r() * 12), source: 'history' } };
     if (special[n]) { const [k, label, feel] = special[n]; e.milestone = { kind: k, label }; e.feeling = feel; e.note = ''; }
     if (n === slip) { e.feeling = 'tired'; e.note = 'A hard night. Called someone in the morning.'; }
-    e.square = makeSquare(e); days.set(n, e);
+    if (marks[n]) [e.mark, e.feeling] = marks[n];
+    days.set(n, e);
   }
-  return { year, days, sobriety: { start: dateOf(year, start), show: true } };
+  return { year, entries: days, sobriety: { start: dateOf(year, start), show: true } };
 }

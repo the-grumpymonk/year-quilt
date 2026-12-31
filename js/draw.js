@@ -1,5 +1,5 @@
 // Paints squares, chalk marks and thread onto a flat canvas. The cloth then wears that canvas.
-import { FABRICS, GOLD, SHAPES, CELLS, rng } from './square.js';
+import { FABRICS, GOLD, SHAPES, CELLS, rng, borderShapes, lookOf } from './square.js';
 
 const U = 64;                       // everything below is measured on a 64-unit square
 const RED = '#cc2129', INDIGO = '#3b4fa0';
@@ -20,6 +20,7 @@ function print(c, kind, fg, r, scale, season) {
     case 'crosses': { const n = [9, 11, 13][scale]; c.lineWidth = 1.5; c.beginPath(); for (let b = 0; b * n < U + n; b++) for (let a = 0; a * n < U + n; a++) { const x = (a + (b % 2) / 2) * n, y = b * n, s = n * .22; c.moveTo(x - s, y); c.lineTo(x + s, y); c.moveTo(x, y - s); c.lineTo(x, y + s); } c.stroke(); break; }
     case 'chevron': { const n = [8, 10.7, 12.8][scale]; c.lineWidth = n * .24; c.lineJoin = 'miter'; c.beginPath(); for (let y = -n; y < U + n * 2; y += n) for (let x = -n; x < U + n; x += n) { c.moveTo(x, y); c.lineTo(x + n / 2, y - n / 2); c.lineTo(x + n, y); } c.stroke(); break; }
     case 'diamonds': { const n = [9, 11, 14][scale], s = n * .27; for (let b = 0; b * n < U + n; b++) for (let a = 0; a * n < U + n; a++) { const x = (a + (b % 2) / 2) * n, y = b * n; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s, y); c.lineTo(x, y + s); c.lineTo(x - s, y); c.fill(); } break; }
+    case 'sprig': { const n = [9, 11, 13][scale]; c.lineWidth = 1.3; c.beginPath(); for (let b = 0; b * n < U + n; b++) for (let a = 0; a * n < U + n; a++) { const x = (a + r() * .7) * n, y = (b + r() * .7) * n, t = r() * 3.1, s = n * .2; c.moveTo(x - Math.cos(t) * s, y - Math.sin(t) * s); c.lineTo(x + Math.cos(t) * s, y + Math.sin(t) * s); } c.stroke(); break; }
     case 'season': {
       const n = [15, 17, 20][scale];
       for (let b = 0; b * n < U + n; b++) for (let a = 0; a * n < U + n; a++) {
@@ -48,9 +49,12 @@ function weaveTile() {
 }
 
 const path = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x * U, y * U) : c.moveTo(x * U, y * U)); c.closePath(); };
-function shapeOf(s) {
-  const spin = ([x, y]) => { for (let i = 0; i < (s.turn || 0); i++) [x, y] = [1 - y, x]; return [x, y]; };
-  return (SHAPES[s.block] || SHAPES.wholecloth)().map(o => ({ f: o.f, p: o.p.map(spin) }));
+/** every piece of cloth in a square: { fabric, print, p: corners } */
+function pieces(s) {
+  const b = s.border, w = b ? b.width : 0, k = 1 - 2 * w;
+  const spin = ([x, y]) => { for (let i = 0; i < (s.turn || 0); i++) [x, y] = [1 - y, x]; return [w + x * k, w + y * k]; };
+  const inner = (SHAPES[s.block] || SHAPES.fourpatch)().map(o => ({ fabric: s.fabrics[o.f], print: s.prints[o.f], slot: o.f, p: o.p.map(spin) }));
+  return b ? [...inner, ...borderShapes(b).map(o => ({ fabric: b.fabrics[o.f], print: 'plain', slot: 9, p: o.p }))] : inner;
 }
 
 function goldLine(c, pts, r, w = 2.1) {
@@ -66,25 +70,46 @@ function goldLine(c, pts, r, w = 2.1) {
   }
 }
 
+const CUT = [[[0, 0], [1, 0], [0, 1]], [[1, 0], [1, 1], [0, 1]]];      // two people's halves, joined corner to corner
+
 /** Paint one square at 0,0 with side `size`. `seed` only affects tiny handmade wobbles. */
 export function drawSquare(c, sq, size, seed = '') {
-  const r = rng(`${seed}|${sq.block}|hand`), col = i => FABRICS[sq.fabrics[i % sq.fabrics.length]] || FABRICS.linen;
   c.save(); c.scale(size / U, size / U);
   c.beginPath(); c.rect(0, 0, U, U); c.clip();
-  c.fillStyle = col(0); c.fillRect(0, 0, U, U);
-  for (const o of shapeOf(sq)) {
-    const bg = col(o.f), kind = sq.prints[o.f % sq.prints.length];
+  if (sq.halves) {
+    sq.halves.forEach((s, i) => { c.save(); path(c, CUT[i]); c.clip(); cloth(c, s, seed); c.restore(); });
+    c.lineCap = 'butt'; for (const [o, w, a] of [[0, 5, .1], [0, 2.2, .2], [0, .8, .4]]) { c.strokeStyle = `rgba(20,22,24,${a})`; c.lineWidth = w; c.beginPath(); c.moveTo(U + 2, -2 + o); c.lineTo(-2, U + 2 + o); c.stroke(); }
+  } else cloth(c, sq, seed);
+  finish(c); c.restore();
+}
+/** a single piece of plain or printed fabric, for the explanations */
+export function drawFabric(c, fabric, print, size, season, scale = 1) {
+  c.save(); c.scale(size / U, size / U); c.fillStyle = FABRICS[fabric]; c.fillRect(0, 0, U, U);
+  if (print && print !== 'plain') print1(c, print, FABRICS[fabric], rng('swatch'), scale, season);
+  c.restore();
+}
+const print1 = (c, kind, bg, r, scale, season) => print(c, kind, mix(bg, light(bg) > .5 ? '#4a4038' : '#fff8e6', light(bg) > .8 ? .15 : .2), r, scale, season);
+
+function cloth(c, sq, seed) {
+  const r = rng(`${seed}|${sq.block}|hand`);
+  c.fillStyle = FABRICS[sq.fabrics[0]]; c.fillRect(0, 0, U, U);
+  for (const o of pieces(sq)) {
+    const bg = FABRICS[o.fabric];
     c.save(); path(c, o.p); c.fillStyle = bg; c.fill(); c.strokeStyle = bg; c.lineWidth = .4; c.stroke(); c.clip();
-    if (kind && kind !== 'plain') {
-      // print in another fabric's color from the same square, eased back so the block still reads
-      const other = col((o.f + 1) % sq.fabrics.length), d = Math.abs(light(other) - light(bg));
-      const fg = d > .12 ? mix(bg, other, d > .45 ? .5 : .7) : mix(bg, light(bg) > .5 ? FABRICS.slate : FABRICS.cream, .42);
-      print(c, kind, fg, rng(`${seed}|${o.f}|p`), sq.scale || 0, sq.season);
-    }
+    // prints stay close to the color of their own cloth, so they add texture and not noise
+    if (o.print && o.print !== 'plain') print1(c, o.print, bg, rng(`${seed}|${o.slot}|p`), sq.scale || 0, sq.season);
     path(c, o.p); c.lineJoin = 'round';          // cloth dives into each seam
-    for (const [w, a] of [[7, .035], [3.6, .06], [1.4, .16]]) { c.strokeStyle = `rgba(20,22,24,${a})`; c.lineWidth = w; c.stroke(); }
+    for (const [w, a] of [[5, .03], [2.6, .05], [1.1, .13]]) { c.strokeStyle = `rgba(20,22,24,${a})`; c.lineWidth = w; c.stroke(); }
     c.restore();
   }
+  if (sq.mend) {
+    const j = () => (r() - .5) * 5;
+    const a = [[-1, 20 + j()], [13, 24 + j()], [23, 17 + j()], [37, 31 + j()], [48, 28 + j()], [65, 43 + j()]];
+    goldLine(c, a, r, 2.6); goldLine(c, [a[3], [33 + j(), 45], [39 + j(), 65]], r, 2); goldLine(c, [a[2], [27 + j(), -1]], r, 1.7);
+  }
+}
+/** puffiness and weave, over the whole square */
+function finish(c) {
   const g = (x0, y0, x1, y1, a) => {
     const l = c.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, `rgba(14,18,20,${a})`); l.addColorStop(.35, `rgba(14,18,20,${a * .3})`); l.addColorStop(1, 'rgba(14,18,20,0)');
     c.fillStyle = l; c.fillRect(0, 0, U, U);
@@ -92,12 +117,6 @@ export function drawSquare(c, sq, size, seed = '') {
   g(0, 0, 11, 0, .22); g(0, 0, 0, 11, .18); g(U, 0, U - 13, 0, .32); g(0, U, 0, U - 13, .36);
   const h = c.createRadialGradient(23, 22, 0, 23, 22, 30); h.addColorStop(0, 'rgba(255,255,240,.16)'); h.addColorStop(1, 'rgba(255,255,240,0)'); c.fillStyle = h; c.fillRect(0, 0, U, U);
   c.save(); c.scale(.5, .5); c.fillStyle = c.createPattern(weaveTile(), 'repeat'); c.fillRect(0, 0, U * 2, U * 2); c.restore();
-  if (sq.block === 'mended') {
-    const j = () => (r() - .5) * 5;
-    const a = [[-1, 20 + j()], [13, 24 + j()], [23, 17 + j()], [37, 31 + j()], [48, 28 + j()], [65, 43 + j()]];
-    goldLine(c, a, r, 2.6); goldLine(c, [a[3], [33 + j(), 45], [39 + j(), 65]], r, 2); goldLine(c, [a[2], [27 + j(), -1]], r, 1.7);
-  }
-  c.restore();
 }
 
 /** small woven darn in gold, for a mend on the sobriety thread */
@@ -170,11 +189,11 @@ export class Sheet {
     const p = this.px;
     for (let n = 1; n <= q.count; n++) {
       const e = n === hide ? null : q.days.get(n), [x, y] = this.at(n);
-      const look = e ? JSON.stringify(e.square) : n === q.today ? 'today' : n > q.today ? 'ahead' : n < q.began ? 'before' : 'open';
+      const look = e ? lookOf(e.sq) : n === q.today ? 'today' : n > q.today ? 'ahead' : n < q.began ? 'before' : 'open';
       if (this.drawn.get(n) === look) continue;
       if (this.drawn.has(n)) this.b.drawImage(this.clean, x, y, p, p, x, y, p, p);
       this.drawn.set(n, look);
-      if (e) { this.b.save(); this.b.translate(x, y); drawSquare(this.b, e.square, p, e.date); this.b.restore(); }
+      if (e) { this.b.save(); this.b.translate(x, y); drawSquare(this.b, e.sq, p, e.date); this.b.restore(); }
       else this.chalk(this.b, n, { today: 1, ahead: .3, before: .2, open: .62 }[look], look === 'today');
     }
     const c = this.t; c.clearRect(0, 0, this.top.width, this.top.height); c.drawImage(this.base, 0, 0);
