@@ -56,7 +56,7 @@ function frame(t) {
   if ((more || dirty) && !raf) raf = requestAnimationFrame(frame); perf.running = !!raf;
 }
 const moveCam = (to, d = .7, more = {}) => { if (calm.matches) { view.cam = more.follow ? more.follow() : to; cam = null; kick(); more.done?.(); return; } cam = { from: { ...view.cam }, to, d, t: 0, ...more }; kick(); };
-const home = () => { const open = !$('panel').hidden && innerWidth > 900 ? 420 : 0; return view.whole(0, S.mode === 'sample' ? 96 : 50, open, open ? 14 : 92); };
+const home = () => { const open = !$('panel').hidden && innerWidth > 900 ? 420 : 0; return view.whole(0, S.mode === 'sample' ? 96 : 50, open, open || S.mode === 'sample' ? 14 : 92); };
 
 function resize() {
   const d = Math.min(devicePixelRatio || 1, 2); view.size(innerWidth, innerHeight, d);

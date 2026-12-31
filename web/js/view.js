@@ -3,6 +3,7 @@ import { Cloth, CLIPS } from './cloth.js';
 import { W, MARGIN, Sheet } from './draw.js';
 import { CELLS } from './square.js';
 
+const SH = 256;                      // shadow picture size
 const FAR = 62;                      // how far away you are standing, in squares
 const CAMERA = `
 uniform vec4 cam; uniform vec2 screen;           // x, y, pixels per square, unused; canvas size
@@ -14,7 +15,7 @@ const QUILT_F = `#version 300 es
 precision highp float; in vec3 N; in vec2 U; in float Z; uniform sampler2D art; uniform vec4 glow; uniform float dim; out vec4 c;
 void main(){
   vec3 n=normalize(vec3(N.xy*1.5,N.z)); vec3 a;
-  if(gl_FrontFacing) a=texture(art,U).rgb; else { a=vec3(.80,.74,.62)*(.94+.06*sin(U.x*900.)*sin(U.y*945.)); n=-n; }
+  if(gl_FrontFacing) { a=texture(art,U,-.6).rgb; a=mix(vec3(dot(a,vec3(.3,.59,.11))),a,1.12)*1.06; } else { a=vec3(.80,.74,.62)*(.94+.06*sin(U.x*900.)*sin(U.y*945.)); n=-n; }
   float d=dot(n,normalize(vec3(-.42,.5,.86)));
   float l=.52+.56*max(d,0.0);
   vec3 lit=a*l; lit=mix(lit,lit*vec3(.86,.95,1.03),clamp((.86-d)*1.5,0.,1.)*.55);
@@ -25,18 +26,21 @@ void main(){
 const WALL_V = `#version 300 es
 in vec2 p; out vec2 P; void main(){ P=p*.5+.5; gl_Position=vec4(p,.999,1.); }`;
 const WALL_F = `#version 300 es
-precision highp float; in vec2 P; uniform sampler2D shade; uniform vec2 screen; uniform float px, dim; uniform vec2 drop; out vec4 c;
+precision highp float; in vec2 P; uniform vec2 screen; uniform float px; out vec4 c;       // wool, painted once per window size
 float h(vec2 v){ v=fract(v*vec2(123.34,456.21)); v+=dot(v,v+45.32); return fract(v.x*v.y); }
 float noise(vec2 v){ vec2 i=floor(v),f=fract(v); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){
-  vec2 q=P*screen/px; vec3 w=vec3(.115,.225,.195);
-  float a=noise(q*1.15),b=noise(q*3.3+7.),d=noise(q*1.9+31.);
-  w*=1.+(a-.5)*.34+(b-.5)*.26+(d-.5)*.10;
+  vec2 q=P*screen/px; vec3 w=vec3(.105,.212,.184);
+  w*=1.+(noise(q*.9)-.5)*.10+(noise(q*vec2(7.,8.)+7.)-.5)*.16+(noise(q*vec2(17.,15.)+31.)-.5)*.30;
   float l=clamp(1.-distance(P,vec2(.12,1.02))*.95,0.,1.); w=mix(w*.74,w*1.5+vec3(.03,.028,.012),l);
-  float s=0.; for(int i=0;i<24;i++){ float k=float(i)+.5,r=sqrt(k/24.),t=k*2.39996; s+=texture(shade,P-drop+vec2(cos(t),sin(t))*r*drop.yy*vec2(-screen.y/screen.x,-1.)*1.5).r; }
-  s/=24.; float s2=texture(shade,P-drop*.25).r; w*=1.-.62*s; w*=1.-.2*s2;
-  c=vec4(w*(1.-dim),1.);
+  c=vec4(w,1.);
 }`;
+const SHOW_F = `#version 300 es
+precision highp float; in vec2 P; uniform sampler2D wool, shade; uniform vec2 drop; uniform float dim; out vec4 c;
+void main(){ vec3 w=texture(wool,P).rgb; w*=(1.-.62*texture(shade,P-drop).r)*(1.-.22*texture(shade,P-drop*.3).r); c=vec4(w*(1.-dim),1.); }`;
+const BLUR_F = `#version 300 es
+precision mediump float; in vec2 P; uniform sampler2D shade; uniform vec2 dir; out vec4 c;
+void main(){ float s=0.,t=0.; for(int i=-5;i<=5;i++){ float k=exp(-float(i*i)*.09); s+=k*texture(shade,P+dir*float(i)*.2).r; t+=k; } c=vec4(s/t); }`;
 const FLAT_F = `#version 300 es
 precision mediump float; in vec3 N; in vec2 U; in float Z; out vec4 c; void main(){ c=vec4(1.); }`;
 // rod and clips: N holds the base color, U runs around the wood
@@ -60,13 +64,15 @@ export class View {
     const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(p, i).name; u[n] = g.getUniformLocation(p, n); } return { p, u };
   }
   setup() {
-    const g = this.g; this.P = { quilt: this.program(QUILT_V, QUILT_F), wall: this.program(WALL_V, WALL_F), flat: this.program(QUILT_V, FLAT_F), wood: this.program(QUILT_V, WOOD_F) };
+    const g = this.g; this.P = { quilt: this.program(QUILT_V, QUILT_F), wall: this.program(WALL_V, WALL_F), show: this.program(WALL_V, SHOW_F), blur: this.program(WALL_V, BLUR_F), flat: this.program(QUILT_V, FLAT_F), wood: this.program(QUILT_V, WOOD_F) };
     this.wallVao = g.createVertexArray(); g.bindVertexArray(this.wallVao); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    this.tex = g.createTexture(); this.shade = g.createTexture(); this.fbo = g.createFramebuffer();
-    g.bindTexture(g.TEXTURE_2D, this.shade); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, 384, 384, 0, g.RGBA, g.UNSIGNED_BYTE, null);
-    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
-    g.bindFramebuffer(g.FRAMEBUFFER, this.fbo); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, this.shade, 0); g.bindFramebuffer(g.FRAMEBUFFER, null);
+    this.tex = g.createTexture(); const pad = size => { const t = g.createTexture(), f = g.createFramebuffer(); this.blank(t, size, size); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.bindFramebuffer(g.FRAMEBUFFER, null); return { t, f }; };
+    this.sa = pad(SH); this.sb = pad(SH); this.wool = pad(4); this.woolFor = '';
     this.wood();
+  }
+  blank(t, w, h) {
+    const g = this.g; g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
   }
   wood() {
     const g = this.g, v = [], quad = (x0, y0, x1, y1, z, c, u = 1) => { const a = [[x0, y0, 0, 0], [x1, y0, u, 0], [x0, y1, 0, 1], [x0, y1, 0, 1], [x1, y0, u, 0], [x1, y1, u, 1]]; for (const [x, y, s, t] of a) v.push(x, y, z, ...c, s, t); };
@@ -99,11 +105,20 @@ export class View {
     const g = this.g, c = this.cloth; if (this.lost || !c) return;
     c.normals(); g.bindBuffer(g.ARRAY_BUFFER, this.bp); g.bufferSubData(g.ARRAY_BUFFER, 0, c.p); g.bindBuffer(g.ARRAY_BUFFER, this.bn); g.bufferSubData(g.ARRAY_BUFFER, 0, c.n);
     const k = this.dpr, cw = this.canvas.width, ch = this.canvas.height, set = q => { g.useProgram(q.p); g.uniform4f(q.u.cam, this.cam.x, this.cam.y, this.cam.s * k, 0); g.uniform2f(q.u.screen, cw, ch); if (q.u.dim) g.uniform1f(q.u.dim, this.dim); };
-    g.bindFramebuffer(g.FRAMEBUFFER, this.fbo); g.viewport(0, 0, 384, 384); g.disable(g.DEPTH_TEST); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); set(this.P.flat);
+    const full = () => { g.bindVertexArray(this.wallVao); g.drawArrays(g.TRIANGLES, 0, 3); };
+    g.disable(g.DEPTH_TEST); g.activeTexture(g.TEXTURE0);
+    if (this.woolFor !== cw + 'x' + ch) {
+      this.woolFor = cw + 'x' + ch; this.blank(this.wool.t, cw, ch); g.bindFramebuffer(g.FRAMEBUFFER, this.wool.f); g.viewport(0, 0, cw, ch);
+      const w = this.P.wall; g.useProgram(w.p); g.uniform2f(w.u.screen, cw, ch); g.uniform1f(w.u.px, 20 * k); full();
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER, this.sa.f); g.viewport(0, 0, SH, SH); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); set(this.P.flat);
     g.bindVertexArray(this.vao); g.drawElements(g.TRIANGLES, c.tris.length, g.UNSIGNED_SHORT, 0); g.bindVertexArray(this.woodVao); g.drawArrays(g.TRIANGLES, 0, this.back);
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, cw, ch); g.enable(g.DEPTH_TEST); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
-    const w = this.P.wall; g.useProgram(w.p); g.uniform2f(w.u.screen, cw, ch); g.uniform1f(w.u.px, 20 * k); g.uniform1f(w.u.dim, this.dim); g.uniform2f(w.u.drop, .38 * this.cam.s * k / cw, -.5 * this.cam.s * k / ch);
-    g.bindTexture(g.TEXTURE_2D, this.shade); g.bindVertexArray(this.wallVao); g.depthMask(false); g.drawArrays(g.TRIANGLES, 0, 3); g.depthMask(true);
+    const soft = .42 * this.cam.s * k; g.useProgram(this.P.blur.p);
+    for (const [to, from, x, y] of [[this.sb, this.sa, soft / cw, 0], [this.sa, this.sb, 0, soft / ch]]) { g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.bindTexture(g.TEXTURE_2D, from.t); g.uniform2f(this.P.blur.u.dir, x, y); full(); }
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, cw, ch); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    const w = this.P.show; g.useProgram(w.p); g.uniform1i(w.u.wool, 0); g.uniform1i(w.u.shade, 1); g.uniform1f(w.u.dim, this.dim); g.uniform2f(w.u.drop, .38 * this.cam.s * k / cw, -.5 * this.cam.s * k / ch);
+    g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.sa.t); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.wool.t); full(); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
+    g.enable(g.DEPTH_TEST);
     set(this.P.wood); g.bindVertexArray(this.woodVao); g.drawArrays(g.TRIANGLES, 0, this.back);
     set(this.P.quilt); g.uniform4f(this.P.quilt.u.glow, ...this.glow, 0); g.bindTexture(g.TEXTURE_2D, this.tex); g.bindVertexArray(this.vao); g.drawElements(g.TRIANGLES, c.tris.length, g.UNSIGNED_SHORT, 0);
     set(this.P.wood); g.bindVertexArray(this.woodVao); g.drawArrays(g.TRIANGLES, this.back, this.woods - this.back); g.bindVertexArray(null);

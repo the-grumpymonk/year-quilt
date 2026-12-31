@@ -20,9 +20,9 @@ export function sampleYear(year) {
     const date = dateOf(year, n), s = seasonOf(date); drift = drift * .72 + (r() - .5) * 17;
     const high = Math.round(65 - 27 * Math.cos((n - 18) / 365 * 2 * Math.PI) + drift), roll = r(), wet = { winter: .2, spring: .34, summer: .24, fall: .2 }[s];
     let kind = roll < wet ? (high < 35 ? 'snow' : high > 64 && r() < .45 ? 'storm' : 'rain') : roll < wet + .05 ? 'fog' : roll < wet + .13 ? 'wind' : roll < wet + .32 ? 'cloudy' : roll < wet + .52 ? 'partly' : 'clear';
-    mood = Math.max(-1.6, Math.min(3, mood * .8 + .34 + (r() - .5) * 2.3)); if (n > 201 && n < 213) mood = Math.min(mood, .2);
-    let feeling = mood > 2.1 ? 'joyful' : mood > 1.45 ? 'good' : mood > .9 ? 'calm' : mood > .1 ? 'ordinary' : f[4 + Math.floor(r() * 4)];
-    if (feeling === last && r() < .35) feeling = f[Math.floor(r() * 4)]; last = feeling;
+    mood = Math.max(-1.6, Math.min(3, mood * .8 + .34 + (r() - .5) * 2.5)); if (n > 201 && n < 213) mood = Math.min(mood, .2);
+    let feeling = mood > 2.35 ? 'joyful' : mood > 1.75 ? 'good' : mood > 1.05 ? 'calm' : mood > -.05 ? 'ordinary' : f[4 + Math.floor(r() * 4)];
+    if (feeling === last && r() < .35) feeling = f[1 + Math.floor(r() * 3)]; last = feeling;
     const dow = new Date(date + 'T12:00Z').getUTCDay(), pool = dow === 0 || dow === 6 ? ['family', 'friends', 'rest', 'outdoors', 'making', 'chores'] : ['work', 'work', 'family', 'learning', 'chores', 'travel', 'health'];
     const filled = [...new Set([pool[Math.floor(r() * pool.length)], ...(r() < .4 ? [pool[Math.floor(r() * pool.length)]] : [])])].sort();
     const e = { date, feeling, filled, note: r() < .45 ? NOTES[feeling][Math.floor(r() * NOTES[feeling].length)] : '', milestone: null, mend: n === slip, weather: { kind, temp: tempBand(high), high, low: high - 12 - Math.floor(r() * 12), source: 'history' } };

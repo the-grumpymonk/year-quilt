@@ -82,7 +82,7 @@ export function drawSquare(c, sq, size, seed = '') {
       print(c, kind, fg, rng(`${seed}|${o.f}|p`), sq.scale || 0, sq.season);
     }
     path(c, o.p); c.lineJoin = 'round';          // cloth dives into each seam
-    for (const [w, a] of [[9, .045], [5, .07], [2.4, .11], [.9, .2]]) { c.strokeStyle = `rgba(20,22,24,${a})`; c.lineWidth = w; c.stroke(); }
+    for (const [w, a] of [[7, .035], [3.6, .06], [1.4, .16]]) { c.strokeStyle = `rgba(20,22,24,${a})`; c.lineWidth = w; c.stroke(); }
     c.restore();
   }
   const g = (x0, y0, x1, y1, a) => {
@@ -215,7 +215,11 @@ export class Sheet {
       if (first === 1 || first === last) knot(c, x, y, k);
     }
     if (q.today >= 1 && q.today <= q.count && (!q.days.has(q.today) || q.today === hide) && !hide) {
-      const [x, y] = this.at(q.today), p = this.px; needle(c, x + p * .16, y + p * .74, -.62, k * .82);
+      const [x, y] = this.at(q.today), p = this.px; c.fillStyle = 'rgba(255,246,220,.16)'; c.fillRect(x + p * .1, y + p * .1, p * .8, p * .8);
+      // the needle waits in today's square, tied to the thread
+      const nx = x + p * .42, ny = y + p * .66; c.lineCap = 'round';
+      for (const [o, s, w] of [[1.6 * k, 'rgba(0,0,0,.35)', 4], [0, RED, 3]]) { c.strokeStyle = s; c.lineWidth = w * k; c.beginPath(); c.moveTo(nx + 6 * k + o, ny - 4 * k + o); c.bezierCurveTo(nx - p * .5 + o, ny + p * .1 + o, nx - p * .15 + o, ny + p * .36 + o, nx + p * .3 + o, ny + p * .12 + o); c.stroke(); }
+      needle(c, nx, ny, -.66, k * 1.25);
     }
   }
 }
