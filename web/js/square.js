@@ -1,26 +1,68 @@
 // The rules that turn a day's answers into a square. No drawing here, just data.
-// Weather picks the fabrics, the feeling picks the block, what filled the day picks the prints.
+//   temperature -> shade        weather -> pattern        an event -> a border
+//   feeling -> accent color     what filled the day -> small prints
+// makeSquare() also writes down WHY as it goes, so the explanation can never drift from the square.
 
 export const FABRICS = {
-  cream: '#f3ecd8', linen: '#e6d8bb', oatmeal: '#cdbb97', butter: '#f3dd96', marigold: '#e9b740',
-  mustard: '#cf9a30', honey: '#c08a3e', clay: '#bd7f5c', rust: '#a8582f', brick: '#90402f',
-  blush: '#ecc4bb', rose: '#cd8584', plum: '#765064', lilac: '#cbbcd0', frost: '#e2e9e6',
-  ice: '#bfd5d7', sky: '#8fb4c2', denim: '#54758a', navy: '#34495e', teal: '#2f7f80',
-  sea: '#62a59b', mint: '#bdd6bf', sage: '#a5b78e', fern: '#719b62', pine: '#3e6b55',
-  olive: '#80854a', bark: '#6d4d3d', stone: '#a59c8a', slate: '#616d72', charcoal: '#363c41',
+  // shared by every palette
+  'old gold': '#d8a33a', indigo: '#3d4f93',
+  // Hearth
+  cream: '#f2e9d5', 'fresh linen': '#fdf8ea', walnut: '#433a38',
+  'dusty blue': '#8fabb8', 'sea glass': '#a6c0bb', sage: '#b4c29f', wheat: '#e0c68c', apricot: '#dfab80',
+  marigold: '#e39a2d', fern: '#6f9a5c', teal: '#3f8587', oatmeal: '#c9b58f', stone: '#9a9284', plum: '#7d5b72', denim: '#506f8a', brick: '#a9553d',
+  // Harbor
+  sailcloth: '#eef0ea', foam: '#fbfcf8', midnight: '#26384a',
+  'deep water': '#7f9db8', 'harbor blue': '#97b4c9', 'morning tide': '#aecbd2', 'beach glass': '#bdd3c4', 'warm sand': '#dccfa6',
+  'buoy yellow': '#e5b33f', kelp: '#5f9178', lagoon: '#2f8594', driftwood: '#c2b49a', pebble: '#8f979b', mussel: '#6a5f86', cobalt: '#3f649b', coral: '#c96f58',
+  // Orchard
+  buttermilk: '#f4ecd6', blossom: '#fefaf0', bark: '#4a3b33',
+  'wet leaf': '#93b0a2', 'young apple': '#aec497', pear: '#c9d093', honey: '#e5c67f', peach: '#e6ad8c',
+  tangerine: '#e28a3c', 'apple green': '#7ba04a', juniper: '#417d6b', straw: '#cfbc84', mushroom: '#a3937f', damson: '#7a4f6c', slate: '#5b7482', cherry: '#ad4545',
+  // Dusk
+  'pale rose': '#f1e6e1', moonlight: '#fdf7f3', nightfall: '#39334c',
+  'evening blue': '#969dc2', lavender: '#b0a7cc', mauve: '#c8adc4', 'dusty pink': '#ddb1af', 'last light': '#e8bd94',
+  amber: '#e2983f', moss: '#80976b', 'peacock blue': '#417e95', biscuit: '#ccb3a0', smoke: '#938c9a', aubergine: '#6d4678', twilight: '#4f5d98', garnet: '#a34a5e',
+  // Prairie
+  oat: '#f0e6cf', 'bleached cotton': '#fcf7e8', saddle: '#46352a',
+  'rain cloud': '#a0aaa4', 'dry sage': '#b7b699', 'tall grass': '#cfc08f', goldenrod: '#dfb473', clay: '#d29c74',
+  sunflower: '#e2a32c', 'prairie green': '#7e8f4e', 'creek blue': '#4b8285', burlap: '#c5ad82', flint: '#95897a', thistle: '#86617a', 'work denim': '#55708a', rust: '#a7522f',
+  // Berry
+  snow: '#f1f1ec', 'new snow': '#fdfdfb', evergreen: '#273f3a',
+  'winter sky': '#95a8b9', 'pale frost': '#b0c1c7', birch: '#cdcbbf', 'rose hip': '#dcb5ae', 'red currant': '#d1929a',
+  clementine: '#e0963c', holly: '#4f8261', spruce: '#2f7472', parchment: '#cbbd9f', ash: '#949997', blackberry: '#6c466b', 'ice blue': '#4d7599', cranberry: '#a83a4c',
 };
 export const GOLD = '#e3b04a';
+
+const FEEL = ['joyful', 'good', 'calm', 'ordinary', 'tired', 'worried', 'sad', 'frustrated'];
+const pal = (name, says, ground, light, dark, shades, accents) => ({ name, says, ground, light, dark, shades, accents: Object.fromEntries(FEEL.map((f, i) => [f, accents[i]])) });
+/** shades run from the coldest days to the hottest */
+export const PALETTES = {
+  hearth: pal('Hearth', 'Dusty blue through sage and wheat to apricot, on cream', 'cream', 'fresh linen', 'walnut', ['dusty blue', 'sea glass', 'sage', 'wheat', 'apricot'], ['marigold', 'fern', 'teal', 'oatmeal', 'stone', 'plum', 'denim', 'brick']),
+  harbor: pal('Harbor', 'Deep water through beach glass to warm sand, on sailcloth', 'sailcloth', 'foam', 'midnight', ['deep water', 'harbor blue', 'morning tide', 'beach glass', 'warm sand'], ['buoy yellow', 'kelp', 'lagoon', 'driftwood', 'pebble', 'mussel', 'cobalt', 'coral']),
+  orchard: pal('Orchard', 'Leaf and apple greens through honey to peach, on buttermilk', 'buttermilk', 'blossom', 'bark', ['wet leaf', 'young apple', 'pear', 'honey', 'peach'], ['tangerine', 'apple green', 'juniper', 'straw', 'mushroom', 'damson', 'slate', 'cherry']),
+  dusk: pal('Dusk', 'Evening blue through mauve and rose to the last light, on pale rose', 'pale rose', 'moonlight', 'nightfall', ['evening blue', 'lavender', 'mauve', 'dusty pink', 'last light'], ['amber', 'moss', 'peacock blue', 'biscuit', 'smoke', 'aubergine', 'twilight', 'garnet']),
+  prairie: pal('Prairie', 'Rain cloud through tall grass to clay, on oat', 'oat', 'bleached cotton', 'saddle', ['rain cloud', 'dry sage', 'tall grass', 'goldenrod', 'clay'], ['sunflower', 'prairie green', 'creek blue', 'burlap', 'flint', 'thistle', 'work denim', 'rust']),
+  berry: pal('Winter Berry', 'Winter sky through birch to red currant, on snow', 'snow', 'new snow', 'evergreen', ['winter sky', 'pale frost', 'birch', 'rose hip', 'red currant'], ['clementine', 'holly', 'spruce', 'parchment', 'ash', 'blackberry', 'ice blue', 'cranberry']),
+};
+export const FIRST_PALETTE = 'hearth';
+export const paletteOf = id => PALETTES[id] || PALETTES[FIRST_PALETTE];
+// Every shade also comes in a deep version, kept for days that stand out.
+for (const p of Object.values(PALETTES)) for (const s of p.shades) {
+  const v = [1, 3, 5].map(i => parseInt(FABRICS[s].slice(i, i + 2), 16)), gray = v[0] * .3 + v[1] * .59 + v[2] * .11;
+  FABRICS['deep ' + s] = '#' + v.map(x => Math.round(Math.max(0, Math.min(255, (gray + (x - gray) * 1.75) * .72))).toString(16).padStart(2, '0')).join('');
+}
 
 export const FEELINGS = [
   ['joyful', 'Joyful'], ['good', 'Good'], ['calm', 'Calm'], ['ordinary', 'Ordinary'],
   ['tired', 'Tired'], ['worried', 'Worried'], ['sad', 'Sad'], ['frustrated', 'Frustrated'],
 ];
-export const FILLED = [
-  ['work', 'Work', 'stripe'], ['family', 'Family', 'gingham'], ['friends', 'Friends', 'dots'],
-  ['rest', 'Rest', 'plain'], ['outdoors', 'Outdoors', 'season'], ['making', 'Making something', 'crosses'],
-  ['chores', 'Chores', 'windowpane'], ['travel', 'Getting around', 'chevron'],
-  ['learning', 'Learning', 'pinstripe'], ['health', 'Health', 'diamonds'],
+export const FILLED = [     // [id, label, print, how the print is described]
+  ['work', 'Work', 'stripe', 'small stripes'], ['family', 'Family', 'gingham', 'small gingham checks'], ['friends', 'Friends', 'dots', 'small dots'],
+  ['rest', 'Rest', 'sprig', 'tiny scattered stitches'], ['outdoors', 'Outdoors', 'season', ''], ['making', 'Making something', 'crosses', 'small crosses'],
+  ['chores', 'Chores', 'windowpane', 'thin windowpane lines'], ['travel', 'Getting around', 'chevron', 'small chevrons'],
+  ['learning', 'Learning', 'pinstripe', 'pinstripes'], ['health', 'Health', 'diamonds', 'small diamonds'],
 ];
+const SEASON_PRINT = { winter: 'small snowflakes', spring: 'small blossoms', summer: 'small suns', fall: 'small leaves' };
 export const WEATHER = [
   ['clear', 'Clear'], ['partly', 'Some clouds'], ['cloudy', 'Cloudy'], ['fog', 'Fog'],
   ['rain', 'Rain'], ['storm', 'Storm'], ['snow', 'Snow'], ['wind', 'Windy'],
@@ -32,9 +74,9 @@ export const MILESTONES = [
   ['birthday', 'Birthday'], ['newjob', 'New job'], ['moving', 'Moving'],
   ['loss', 'Family loss'], ['sobriety', 'Sobriety'], ['custom', 'Something else'],
 ];
+export const MARKS = [['remember', 'A day to remember'], ['hard', 'A hard day']];
 export const labelOf = (list, id) => (list.find(r => r[0] === id) || [])[1] || '';
 
-// ---- dates and places in the quilt ----
 export const parse = d => { const [y, m, n] = d.split('-').map(Number); return Date.UTC(y, m - 1, n); };
 export const iso = t => new Date(t).toISOString().slice(0, 10);
 export const addDays = (d, n) => iso(parse(d) + n * 864e5);
@@ -62,9 +104,6 @@ export function rng(text) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const tone = f => { const h = FABRICS[f]; return [1, 3, 5].reduce((s, i, k) => s + parseInt(h.slice(i, i + 2), 16) * [.3, .59, .11][k], 0) / 255; };
-const pick = (r, a) => a[Math.floor(r() * a.length)];
-
 export function weatherKind(code, windMph = 0) {
   if (code >= 95) return 'storm';
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
@@ -76,136 +115,123 @@ export function weatherKind(code, windMph = 0) {
 export const tempBand = f => f <= 34 ? 'freezing' : f <= 52 ? 'cold' : f <= 71 ? 'mild' : f <= 87 ? 'warm' : 'hot';
 export const seasonOf = d => ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'][+d.slice(5, 7) - 1];
 
-// [backgrounds, mains, accents]
-const BY_TEMP = {
-  freezing: [['frost', 'cream', 'ice'], ['ice', 'sky', 'lilac', 'frost'], ['denim', 'slate', 'navy', 'pine']],
-  cold: [['cream', 'frost', 'linen'], ['sky', 'lilac', 'sage', 'ice'], ['denim', 'pine', 'plum', 'slate']],
-  mild: [['cream', 'blush', 'mint'], ['sage', 'blush', 'mint', 'sea'], ['fern', 'rose', 'pine', 'sea']],
-  warm: [['cream', 'butter', 'linen'], ['fern', 'sea', 'butter', 'marigold'], ['teal', 'pine', 'marigold', 'rose']],
-  hot: [['butter', 'cream', 'linen'], ['marigold', 'mustard', 'sea', 'butter'], ['teal', 'rust', 'honey', 'teal']],
+// ---- weather -> pattern ----
+const PATTERN = {
+  clear: ['star', 'an eight-pointed star'], partly: ['diamond', 'a diamond set in a square'], cloudy: ['strips', 'broad, even strips, like a bank of cloud'],
+  fog: ['window', 'a soft window in a wide frame'], rain: ['slant', 'slanted strips'], storm: ['zigzag', 'a zigzag'],
+  snow: ['snowball', 'a snowball, with its corners cut'], wind: ['pinwheel', 'a turning pinwheel'],
 };
-const FALL = {
-  cold: [['linen', 'cream', 'oatmeal'], ['clay', 'olive', 'stone', 'honey'], ['bark', 'brick', 'rust', 'olive']],
-  mild: [['cream', 'linen', 'butter'], ['honey', 'olive', 'mustard', 'clay'], ['rust', 'bark', 'pine', 'brick']],
-  warm: [['cream', 'butter', 'linen'], ['mustard', 'marigold', 'olive', 'honey'], ['teal', 'rust', 'fern', 'pine']],
-};
-function palette(w, season) {
-  const band = w?.temp || { winter: 'cold', spring: 'mild', summer: 'warm', fall: 'mild' }[season];
-  const [g, m, a] = (season === 'fall' && FALL[band]) || BY_TEMP[band];
-  switch (w?.kind) {
-    case 'clear': return [g, m, a];
-    case 'partly': return [[g[0], g[2], 'ice'], [m[0], m[1], 'sky'], a];
-    case 'cloudy': return [['linen', 'oatmeal', g[0]], ['stone', m[0], m[1]], ['slate', a[0], a[1]]];
-    case 'fog': return [['oatmeal', 'frost', 'linen'], ['stone', 'lilac', 'frost'], ['stone', 'sage', 'slate']];
-    case 'rain': return [['ice', 'mint', g[0]], ['denim', 'sky', 'sea'], ['navy', 'teal', 'denim', a[0]]];
-    case 'storm': return [['slate', 'sky', 'lilac'], ['navy', 'plum', 'denim'], ['marigold', 'butter', 'ice']];
-    case 'snow': return [['frost', 'cream', 'frost'], ['ice', 'frost', 'sky'], ['pine', 'denim', 'brick', 'slate']];
-    case 'wind': return [[g[0], 'oatmeal', g[1]], ['sea', m[0], 'sage'], [a[0], 'clay', a[1]]];
-    default: return [['linen', 'cream'], ['oatmeal', m[0]], ['stone', a[0]]];   // weather not known
-  }
-}
+const NO_WEATHER = ['fourpatch', 'a plain four-patch'];
 
-const BLOCKS = {
-  joyful: ['star', 'star', 'ohiostar'], good: ['pinwheel', 'friendship'], calm: ['diamond', 'stillwater'],
-  ordinary: ['wholecloth', 'fourpatch', 'wholecloth'], tired: ['logcabin', 'lowhills'],
-  worried: ['geese', 'zigzag'], sad: ['halflight', 'halflight', 'smallwindow'], frustrated: ['hourglass', 'brokendishes'],
-};
-const SPECIAL = {
-  birthday: { block: 'candles', extra: ['rose', 'teal', 'marigold', 'rust'] },
-  newjob: { block: 'risingpath', extra: ['teal', 'marigold', 'pine'] },
-  moving: { block: 'house', extra: ['brick', 'teal', 'butter'] },
-  loss: { block: 'mended', only: ['charcoal', 'slate'] },
-  sobriety: { block: 'lantern', extra: ['navy', 'butter', 'denim'] },
-  custom: { block: 'keepsake', extra: ['plum', 'butter', 'rose'] },
-};
+const an = name => (/^[aeiou]/.test(name) ? 'an ' : 'a ') + name;
 
-/** answers -> the square, as plain data that a real quilter could follow later */
-export function makeSquare(e) {
-  const season = seasonOf(e.date), w = e.weather || null;
-  const c = rng(`${e.date}|${w?.kind || ''}|${w?.temp || ''}|cloth`), [G, M, A] = palette(w, season);
-  const ground = pick(c, G);
-  // keep enough contrast for the pattern to show; fog is allowed to stay soft
-  const apart = (list, from, d) => { const far = list.filter(x => from.every(y => x !== y && Math.abs(tone(x) - tone(y)) >= d)); return far.length ? far : list.filter(x => !from.includes(x)); };
-  const soft = w?.kind === 'fog' ? .06 : .13;
-  const main = pick(c, apart(M, [ground], soft)), accent = pick(c, apart(A, [ground, main], soft));
-  const b = rng(`${e.date}|${e.feeling}|block`);
-  const kinds = (e.filled || []).map(id => (FILLED.find(f => f[0] === id) || [])[2]).filter(Boolean).sort();
-  const p = rng(`${e.date}|${kinds.join()}|print`);
-  const sp = SPECIAL[e.milestone?.kind];
-  const sq = { block: pick(b, BLOCKS[e.feeling] || BLOCKS.ordinary), turn: Math.floor(b() * 4), fabrics: [ground, main, accent], season };
-  if (sp) {
-    sq.block = sp.block; sq.turn = 0;
-    const light = ['cream', 'linen', 'butter', 'frost', 'ice', 'mint', 'blush'];
-    const base = light.includes(ground) ? ground : 'cream';
-    sq.fabrics = sp.only || [base, ...sp.extra.map(x => x === base ? 'cream' : x)];
-  }
-  // First print goes on the main fabric, the next on the background, the third on the accent.
-  const slots = [1, 0, 2], prints = sq.fabrics.map(() => 'plain');
-  if (!sp) kinds.slice(0, 3).forEach((k, i) => { prints[slots[i]] = k; });
-  else if (!sp.only && kinds.length) prints[0] = kinds[0];
-  sq.prints = prints;
-  sq.scale = [0, 1, 2][Math.floor(p() * 3)];
-  if (e.mend) sq.mend = true;
+// ---- an event -> a border. Each kind is pieced its own way. ----
+// `cloth` names the part of the palette each strip or piece comes from.
+export const BORDER = {
+  birthday: { width: .14, cloth: ['joyful', 'light'], says: ([a, b]) => `a striped border of ${a} and ${b}, like candles` },
+  newjob: { width: .14, cloth: ['=old gold', 'dark'], says: ([a, b]) => `${an(a)} border with ${b} corners` },
+  moving: { width: .15, cloth: ['dark', 'light', 'joyful'], says: ([a, b]) => `a border of little ${a} rooftops on ${b}` },
+  loss: { width: .17, cloth: ['dark'], says: ([a]) => `a wide, quiet border of ${a}` },
+  sobriety: { width: .15, cloth: ['=indigo', 'light'], says: ([a, b]) => `${an(a)} border with a strip of ${b} inside, like lamplight` },
+  custom: { width: 1 / 7, cloth: ['worried', 'light'], says: ([a, b]) => `a checkerboard border of ${a} and ${b}` },
+  remember: { width: .13, cloth: ['frustrated', '=old gold'], says: ([a, b]) => `${an(a)} border with ${b} corners` },
+  hard: { width: .11, cloth: ['dark'], says: ([a]) => `a plain border of ${a}` },
+  mended: { width: .11, cloth: ['calm', 'dark'], says: ([a, b]) => `${an(a)} border with ${b} corners` },
+};
+const QUIET = new Set(['loss', 'hard', 'mended']);         // these sit on a dark background; the rest on a bright one
+
+export const eventOf = e => e.milestone?.kind || e.mark || (e.mend ? 'mended' : null);
+export const standsOut = e => !!eventOf(e);
+const NTH = ['the coolest', 'the second coolest', 'the middle one', 'the second warmest', 'the warmest'];
+
+/** answers + palette -> the square, as plain data that a real quilter could follow later */
+export function makeSquare(e, paletteId = FIRST_PALETTE) {
+  const P = paletteOf(paletteId), w = e.weather || null, season = seasonOf(e.date), why = [], r = rng(`${e.date}|turn`);
+  const event = eventOf(e), quiet = e.mark ? e.mark === 'hard' : QUIET.has(event);
+
+  const band = w ? TEMPS.findIndex(t => t[0] === w.temp) : 2, shade = (event && !quiet ? 'deep ' : '') + P.shades[band];
+  why.push({ of: 'temp', label: !w ? 'Temperature not noted' : w.high === undefined ? labelOf(TEMPS, w.temp) : `High of ${w.high} degrees`, does: `${shade}, ${NTH[band]} of this palette's five shades`, swatch: { fabric: shade } });
+
+  const [block, words] = PATTERN[w?.kind] || NO_WEATHER, turn = Math.floor(r() * 4), scale = Math.floor(r() * 3);
+  why.push({ of: 'weather', label: w ? labelOf(WEATHER, w.kind) : 'Weather not noted', does: words, swatch: { block } });
+
+  const accent = P.accents[e.feeling] || P.accents.ordinary;
+  why.push({ of: 'feeling', label: `Felt ${labelOf(FEELINGS, e.feeling).toLowerCase()}`, does: `${accent} for the accent`, swatch: { fabric: accent } });
+
+  const ground = !event ? P.ground : quiet ? P.dark : P.light, fabrics = [ground, shade, accent], prints = ['plain', 'plain', 'plain'];
+  // First print goes on the shade, the next on the background, the third on the accent.
+  (e.filled || []).map(id => FILLED.find(f => f[0] === id)).filter(Boolean).slice(0, 3).forEach(([, label, print, says], i) => {
+    const slot = [1, 0, 2][i]; prints[slot] = print;
+    why.push({ of: 'filled', label, does: `${says || SEASON_PRINT[season]} printed on the ${fabrics[slot]}`, swatch: { fabric: fabrics[slot], print } });
+  });
+
+  const sq = { palette: PALETTES[paletteId] ? paletteId : FIRST_PALETTE, block, turn, scale, season, fabrics, prints, why };
+  if (event) {
+    const b = BORDER[event], cloth = b.cloth.map(c => c[0] === '=' ? c.slice(1) : P[c] || P.accents[c]);
+    sq.border = { kind: event, width: b.width, fabrics: cloth };
+    const label = e.milestone ? labelOf(MILESTONES, event) : e.mark ? labelOf(MARKS, event) : 'A mend in the thread';
+    why.push({ of: 'event', label, does: b.says(cloth), swatch: { border: sq.border } });
+    if (event === 'loss' || e.mend) { sq.mend = true; why.push({ of: 'mend', label: event === 'loss' ? 'Remembering' : event === 'mended' ? 'It goes on' : 'A mend in the thread', does: 'gold stitching that holds the square together', swatch: { fabric: 'old gold' } }); }
+    if (e.milestone && e.mark) why.push({ of: 'mark', label: labelOf(MARKS, e.mark), does: quiet ? 'the dark background' : 'the bright background and deep shade', swatch: { fabric: ground } });
+    else why.push({ of: 'ground', label: 'Because it stands out', does: quiet ? `${an(ground)} background instead of the everyday ${P.ground}` : `a brighter background, ${ground}, and the deep version of the shade`, swatch: { fabric: ground } });
+  } else why.push({ of: 'ground', label: 'An everyday square', does: `${ground} behind it, like every other everyday square`, swatch: { fabric: ground } });
   return sq;
 }
 
+/** One day of the quilt. `parts` is one or two people's answers: [{ id, name, me, e }], always in the same order on every phone. */
+export function makeDay(date, parts, paletteId) {
+  const day = { date, parts };
+  if (parts.length < 2) { day.sq = makeSquare(parts[0].e, paletteId); return day; }
+  // Both halves are cut from the same day's weather. The first person who noted it decides.
+  const from = parts.find(p => p.e.weather) || parts[0], weather = from.e.weather || null, two = parts.slice(0, 2);
+  day.weatherFrom = from; day.sq = { halves: two.map(p => makeSquare({ ...p.e, weather }, paletteId)) };
+  return day;
+}
+/** everything that decides how a day is drawn, as text, so it is only repainted when it changes */
+export const lookOf = sq => JSON.stringify(sq.halves ? sq.halves.map(lookOf) : [sq.fabrics, sq.block, sq.turn, sq.scale, sq.prints, sq.border, sq.mend]);
+
 // ---- block shapes: only squares, triangles and strips, on a 0..1 square ----
+// 0 is the background, 1 the shade (most of the cloth), 2 the accent (a small piece)
 const R = (x, y, w, h, f) => ({ f, p: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] });
 const T = (f, ...p) => ({ f, p });
-// two triangles in a square: `up` means the seam climbs left to right
-const H = (x, y, s, up, a, b) => up
+const H = (x, y, s, up, a, b) => up          // two triangles in a square: `up` means the seam climbs left to right
   ? [T(a, [x, y], [x + s, y], [x, y + s]), T(b, [x + s, y], [x + s, y + s], [x, y + s])]
   : [T(a, [x, y], [x + s, y], [x + s, y + s]), T(b, [x, y], [x + s, y + s], [x, y + s])];
-const q = 1 / 4, t = 1 / 3;
+const q = 1 / 4;
 
 export const SHAPES = {
-  wholecloth: () => [R(0, 0, 1, 1, 1)],
-  fourpatch: () => [R(0, 0, .5, .5, 1), R(.5, 0, .5, .5, 0), R(0, .5, .5, .5, 0), R(.5, .5, .5, .5, 1)],
+  fourpatch: () => [R(0, 0, .5, .5, 1), R(.5, 0, .5, .5, 0), R(0, .5, .5, .5, 0), R(.5, .5, .5, .5, 1), R(.38, .38, .24, .24, 2)],
   star: () => [
-    ...[[0, 0], [.75, 0], [0, .75], [.75, .75]].map(([x, y]) => R(x, y, q, q, 0)), R(q, q, .5, .5, 1),
-    T(2, [q, 0], [.5, q], [q, q]), T(0, [q, 0], [.75, 0], [.5, q]), T(2, [.75, 0], [.75, q], [.5, q]),
-    T(2, [q, 1], [q, .75], [.5, .75]), T(0, [q, 1], [.5, .75], [.75, 1]), T(2, [.75, 1], [.5, .75], [.75, .75]),
-    T(2, [0, q], [q, q], [q, .5]), T(0, [0, q], [q, .5], [0, .75]), T(2, [0, .75], [q, .5], [q, .75]),
-    T(2, [1, q], [.75, .5], [.75, q]), T(0, [1, q], [1, .75], [.75, .5]), T(2, [1, .75], [.75, .75], [.75, .5]),
+    ...[[0, 0], [.75, 0], [0, .75], [.75, .75]].map(([x, y]) => R(x, y, q, q, 0)), R(q, q, .5, .5, 1), T(2, [.5, .3], [.7, .5], [.5, .7], [.3, .5]),
+    T(1, [q, 0], [.5, q], [q, q]), T(0, [q, 0], [.75, 0], [.5, q]), T(1, [.75, 0], [.75, q], [.5, q]),
+    T(1, [q, 1], [q, .75], [.5, .75]), T(0, [q, 1], [.5, .75], [.75, 1]), T(1, [.75, 1], [.5, .75], [.75, .75]),
+    T(1, [0, q], [q, q], [q, .5]), T(0, [0, q], [q, .5], [0, .75]), T(1, [0, .75], [q, .5], [q, .75]),
+    T(1, [1, q], [.75, .5], [.75, q]), T(0, [1, q], [1, .75], [.75, .5]), T(1, [1, .75], [.75, .75], [.75, .5]),
   ],
-  ohiostar: () => {
-    const o = [[0, 0], [2, 0], [0, 2], [2, 2]].map(([x, y]) => R(x * t, y * t, t, t, 0)); o.push(R(t, t, t, t, 1));
-    for (const [x, y, v] of [[1, 0, 1], [1, 2, 1], [0, 1, 0], [2, 1, 0]]) {
-      const X = x * t, Y = y * t, m = [X + t / 2, Y + t / 2], c = [[X, Y], [X + t, Y], [X + t, Y + t], [X, Y + t]];
-      for (let i = 0; i < 4; i++) o.push(T((i % 2 === 0) === !!v ? 0 : 2, c[i], c[(i + 1) % 4], m));
-    }
-    return o;
+  diamond: () => [T(0, [0, 0], [.5, 0], [0, .5]), T(0, [.5, 0], [1, 0], [1, .5]), T(0, [1, .5], [1, 1], [.5, 1]), T(0, [0, .5], [.5, 1], [0, 1]),
+    T(1, [.5, 0], [1, .5], [.5, 1], [0, .5]), R(.36, .36, .28, .28, 2)],
+  strips: () => [R(0, 0, 1, .26, 1), R(0, .26, 1, .16, 0), R(0, .42, 1, .13, 2), R(0, .55, 1, .16, 0), R(0, .71, 1, .29, 1)],
+  window: () => [R(0, 0, 1, .27, 1), R(0, .73, 1, .27, 1), R(0, .27, .27, .46, 1), R(.73, .27, .27, .46, 1), R(.27, .27, .46, .3, 0), R(.27, .57, .46, .16, 2)],
+  slant: () => [T(1, [0, 0], [.42, 0], [0, .42]), T(0, [.42, 0], [.72, 0], [0, .72], [0, .42]), T(1, [.72, 0], [.92, 0], [0, .92], [0, .72]), T(2, [.92, 0], [1, 0], [1, .12], [.12, 1], [0, 1], [0, .92]),
+    T(1, [1, .12], [1, .34], [.34, 1], [.12, 1]), T(0, [1, .34], [1, .62], [.62, 1], [.34, 1]), T(1, [1, .62], [1, 1], [.62, 1])],
+  zigzag: () => {
+    const band = (y, h, f) => [[0, 0], [q, 1], [.5, 0], [.75, 1]].map(([x, d]) => { const a = y + (d ? 0 : .2), b = y + (d ? .2 : 0); return T(f, [x, a], [x + q, b], [x + q, b + h], [x, a + h]); });
+    return [R(0, 0, 1, 1, 0), ...band(-.08, .24, 1), ...band(.3, .12, 2), ...band(.56, .3, 1)];
   },
-  pinwheel: () => [...H(0, 0, .5, 0, 1, 0), ...H(.5, 0, .5, 1, 0, 1).reverse(), ...H(0, .5, .5, 1, 1, 0), ...H(.5, .5, .5, 0, 0, 1)],
-  friendship: () => [
-    R(0, 0, t, t, 0), R(2 * t, 0, t, t, 0), R(0, 2 * t, t, t, 0), R(2 * t, 2 * t, t, t, 0), R(t, t, t, t, 1),
-    ...H(t, 0, t, 0, 0, 1), ...H(2 * t, t, t, 1, 1, 0), ...H(t, 2 * t, t, 0, 1, 0), ...H(0, t, t, 1, 0, 1)],
-  diamond: () => [T(1, [.5, 0], [1, .5], [.5, 1], [0, .5]), T(0, [0, 0], [.5, 0], [0, .5]), T(0, [.5, 0], [1, 0], [1, .5]),
-    T(0, [1, .5], [1, 1], [.5, 1]), T(0, [0, .5], [.5, 1], [0, 1])],
-  stillwater: () => [R(0, 0, 1, t, 0), R(0, t, 1, t, 1), R(0, 2 * t, 1, t, 0)],
-  logcabin: () => [R(0, 0, .4, .4, 2), R(.4, 0, .3, .4, 0), R(0, .4, .7, .3, 1), R(.7, 0, .3, .7, 0), R(0, .7, 1, .3, 1)],
-  lowhills: () => [R(0, 0, 1, .56, 0), R(0, .56, 1, .16, 2), R(0, .72, 1, .28, 1)],
-  geese: () => [0, 1, 2].flatMap(i => [T(1, [0, (i + 1) * t], [.5, i * t], [1, (i + 1) * t]), T(0, [0, i * t], [.5, i * t], [0, (i + 1) * t]), T(0, [.5, i * t], [1, i * t], [1, (i + 1) * t])]),
-  zigzag: () => [...H(0, 0, .5, 1, 0, 1), ...H(.5, 0, .5, 0, 0, 1), ...H(0, .5, .5, 1, 1, 2), ...H(.5, .5, .5, 0, 1, 2)],
-  halflight: () => H(0, 0, 1, 1, 0, 2),
-  smallwindow: () => [R(0, 0, 1, .32, 2), R(0, .68, 1, .32, 2), R(0, .32, .32, .36, 2), R(.68, .32, .32, .36, 2), R(.32, .32, .36, .36, 0)],
-  hourglass: () => [T(0, [0, 0], [1, 0], [.5, .5]), T(2, [1, 0], [1, 1], [.5, .5]), T(0, [1, 1], [0, 1], [.5, .5]), T(2, [0, 1], [0, 0], [.5, .5])],
-  brokendishes: () => [...H(0, 0, .5, 1, 0, 2), ...H(.5, 0, .5, 0, 1, 2), ...H(0, .5, .5, 0, 2, 1), ...H(.5, .5, .5, 1, 2, 0)],
-  candles: () => {
-    const o = [R(0, 0, 1, .16, 0), R(0, .78, 1, .22, 4)], xs = [[.16, 1], [.43, 2], [.7, 1]]; let at = 0;
-    for (const [x, f] of xs) {
-      o.push(R(at, .16, x - at, .62, 0), R(x, .42, .14, .36, f), T(3, [x + .07, .18], [x + .14, .42], [x, .42]),
-        T(0, [x, .16], [x + .07, .18], [x, .42]), T(0, [x + .14, .16], [x + .14, .42], [x + .07, .18])); at = x + .14;
-    }
-    o.push(R(at, .16, 1 - at, .62, 0)); return o;
-  },
-  risingpath: () => [0, 1, 2].flatMap(i => {
-    const f = [2, 1, 3][i], y = i * t;
-    return [T(f, [0, y + t], [.5, y], [1, y + t]), T(0, [0, y], [.5, y], [0, y + t]), T(0, [.5, y], [1, y], [1, y + t])];
-  }),
-  house: () => [R(0, 0, 1, .14, 0), T(0, [0, .14], [.5, .14], [0, .5]), T(0, [.5, .14], [1, .14], [1, .5]), T(2, [.5, .14], [1, .5], [0, .5]),
-    R(0, .5, .12, .5, 0), R(.88, .5, .12, .5, 0), R(.12, .5, .76, .5, 1), R(.24, .62, .18, .18, 3), R(.56, .62, .2, .38, 2)],
-  mended: () => [R(0, 0, 1, 1, 0)],
-  lantern: () => [R(0, 0, 1, 1, 1), T(3, [.5, .06], [.94, .5], [.5, .94], [.06, .5]), T(2, [.5, .24], [.76, .5], [.5, .76], [.24, .5])],
-  keepsake: () => [R(0, 0, 1, 1, 1), R(.14, .14, .72, .72, 0), T(3, [.5, .14], [.86, .5], [.5, .86], [.14, .5]), R(.35, .35, .3, .3, 2)],
+  snowball: () => [R(0, 0, 1, 1, 1), T(0, [0, 0], [.3, 0], [0, .3]), T(0, [.7, 0], [1, 0], [1, .3]), T(0, [1, .7], [1, 1], [.7, 1]), T(0, [0, .7], [.3, 1], [0, 1]), R(.37, .37, .26, .26, 2)],
+  pinwheel: () => [...H(0, 0, .5, 0, 1, 0), ...H(.5, 0, .5, 1, 0, 1).reverse(), ...H(0, .5, .5, 1, 1, 0), ...H(.5, .5, .5, 0, 0, 1), T(2, [.5, .36], [.64, .5], [.5, .64], [.36, .5])],
 };
+
+/** border pieces around the edge, `w` wide */
+export function borderShapes({ kind, width: w }) {
+  const i = 1 - w, turns = p => [0, 1, 2, 3].map(k => p.map(([x, y]) => { for (let n = 0; n < k; n++) [x, y] = [1 - y, x]; return [x, y]; }));
+  const around = (f, p) => turns(p).map(p => ({ f, p })), sides = f => around(f, [[w, 0], [i, 0], [i, w], [w, w]]), corners = f => around(f, [[0, 0], [w, 0], [w, w], [0, w]]);
+  switch (kind) {
+    case 'birthday': { const n = 9, s = (1 - 2 * w) / n; return [...corners(0), ...Array.from({ length: n }, (_, k) => around((k + 1) % 2, [[w + k * s, 0], [w + (k + 1) * s, 0], [w + (k + 1) * s, w], [w + k * s, w]])).flat()]; }
+    case 'moving': { const n = 4, s = (1 - 2 * w) / n; return [...corners(2), ...sides(1), ...Array.from({ length: n }, (_, k) => around(0, [[w + (k + .5) * s, 0], [w + (k + 1) * s, w], [w + k * s, w]])).flat()]; }
+    case 'custom': { const o = []; for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (!x || !y || x === 6 || y === 6) o.push(R(x * w, y * w, w, w, (x + y) % 2)); return o; }
+    case 'sobriety': { const a = w * .66; return [...around(0, [[0, 0], [1 - a, 0], [1 - a, a], [0, a]]), ...around(1, [[a, a], [1 - w, a], [1 - w, w], [a, w]])]; }
+    case 'newjob': case 'remember': case 'mended': return [...sides(0), ...corners(1)];
+    default: return [...sides(0), ...corners(0)];
+  }
+}
