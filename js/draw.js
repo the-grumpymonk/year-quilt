@@ -150,6 +150,9 @@ export const MARGIN = .5;           // plain cloth around the squares, in square
 export const W = 20;
 export const tabWidth = n => n - 361 + 1;       // the last days hang off the corner
 
+// the plain cloth and the binding around each palette's squares
+export const BACKING = { hearth: ['#48675a', '#2c4a40'], harbor: ['#44607a', '#2a4058'], orchard: ['#64704a', '#434d30'], dusk: ['#5c5478', '#3c3657'], prairie: ['#77604a', '#503e2e'], berry: ['#476a60', '#29463f'] };
+
 export class Sheet {
   constructor(px) {
     this.px = px; this.base = document.createElement('canvas'); this.top = document.createElement('canvas');
@@ -162,13 +165,13 @@ export class Sheet {
     const p = this.px, w = W * p - inset, b = W * p - inset, tw = tabWidth(count) * p - inset, tb = (W + 1) * p - inset;
     c.beginPath(); [[inset, inset], [w, inset], [w, b], [tw, b], [tw, tb], [inset, tb]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
   }
-  backing(c, count) {
+  backing(c, count, [plain, binding]) {
     const p = this.px, r = rng('backing');
-    c.fillStyle = '#48675a'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    for (let i = 0; i < 26000; i++) { c.fillStyle = r() < .5 ? `rgba(160,190,165,${r() * .13})` : `rgba(10,30,24,${r() * .16})`; const s = 1 + r() * 3; c.fillRect(r() * c.canvas.width, r() * c.canvas.height, s * (r() < .5 ? 3 : 1), s); }
+    c.fillStyle = plain; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    for (let i = 0; i < 26000; i++) { c.fillStyle = r() < .5 ? `rgba(190,200,185,${r() * .12})` : `rgba(10,20,22,${r() * .16})`; const s = 1 + r() * 3; c.fillRect(r() * c.canvas.width, r() * c.canvas.height, s * (r() < .5 ? 3 : 1), s); }
     c.save(); c.scale(p / 128, p / 128); c.globalAlpha = .7; c.fillStyle = c.createPattern(weaveTile(), 'repeat'); c.fillRect(0, 0, W * 128, (W + 1) * 128); c.restore();
     // binding: a strip folded over the raw edge
-    c.lineJoin = 'round'; this.outline(c, count, 0); c.strokeStyle = '#2c4a40'; c.lineWidth = p * .36; c.stroke();
+    c.lineJoin = 'round'; this.outline(c, count, 0); c.strokeStyle = binding; c.lineWidth = p * .36; c.stroke();
     this.outline(c, count, p * .19); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = p * .03; c.stroke();
     this.outline(c, count, p * .12); c.setLineDash([p * .1, p * .08]); c.strokeStyle = 'rgba(233,226,204,.55)'; c.lineWidth = p * .025; c.stroke(); c.setLineDash([]);
   }
@@ -183,8 +186,8 @@ export class Sheet {
   }
   /** q: {year, count, today (day number, 0 = whole year ahead, 999 = all past), began (day number), days: Map n -> entry, thread: {from,to}|null} */
   paint(q, hide = 0) {
-    const key = q.count + '|' + q.id;
-    if (key !== this.key) { this.key = key; this.drawn.clear(); this.backing(this.b, q.count); this.clean = null; }
+    const key = q.count + '|' + q.id + '|' + q.palette;
+    if (key !== this.key) { this.key = key; this.drawn.clear(); this.backing(this.b, q.count, BACKING[q.palette] || BACKING.hearth); this.clean = null; }
     if (!this.clean) { this.clean = document.createElement('canvas'); this.clean.width = this.base.width; this.clean.height = this.base.height; this.clean.getContext('2d').drawImage(this.base, 0, 0); }
     const p = this.px;
     for (let n = 1; n <= q.count; n++) {
@@ -198,6 +201,11 @@ export class Sheet {
     }
     const c = this.t; c.clearRect(0, 0, this.top.width, this.top.height); c.drawImage(this.base, 0, 0);
     this.threads(c, q, hide); return this.top;
+  }
+  /** the part of the quilt between two corners (in squares), drawn sharp at any size. `c` is already moved and scaled so one square is `px` wide. */
+  sharp(c, q, x0, y0, x1, y1) {
+    const p = this.px; for (let n = 1; n <= q.count; n++) { const e = q.days.get(n), [x, y] = CELLS[n - 1]; if (!e || x + 1.5 < x0 || y + 1.5 < y0 || x + .5 > x1 || y + .5 > y1) continue; c.save(); c.translate(...this.at(n)); drawSquare(c, e.sq, p, e.date); c.restore(); }
+    this.threads(c, q, 0);
   }
   route(c, from, to, o = 0) {           // one line through the middle of each day, corners rounded
     const m = n => { const [x, y] = this.mid(n); return [x + o, y + o]; };
@@ -213,12 +221,12 @@ export class Sheet {
       for (const [d, s, lw] of [[1.7 * k, 'rgba(0,0,0,.38)', w + 1], [0, col, w], [-.8 * k, hi, w * .28]]) { c.strokeStyle = s; c.lineWidth = lw * k; c.save(); c.translate(d, d); this.route(c, from, to, o * k); c.stroke(); c.restore(); }
       c.setLineDash([]);
     };
-    if (q.thread && q.thread.to >= q.thread.from) {
-      const { from, to } = q.thread;
-      run(from, to, 13, INDIGO, 3, [7, 5.5], 'rgba(190,200,255,.6)');
-      if (q.thread.starts) { const [x, y] = this.mid(from); c.fillStyle = INDIGO; c.beginPath(); c.arc(x + 13 * k, y + 13 * k, 4 * k, 0, 7); c.fill(); }
-      for (const n of sewn) if (q.days.get(n).mend && n >= from && n <= to) { const [x, y] = this.mid(n); darn(c, x + 13 * k, y + 13 * k, k, rng('darn' + n)); }
-    }
+    (q.threads || []).forEach(({ from, to, starts, mends }, i) => {
+      if (to < from) return; const o = i ? -13 : 13;
+      run(from, to, o, INDIGO, 2.6, [7, 5.5], 'rgba(190,200,255,.6)');
+      if (starts) { const [x, y] = this.mid(from); c.fillStyle = INDIGO; c.beginPath(); c.arc(x + o * k, y + o * k, 4 * k, 0, 7); c.fill(); }
+      for (const n of mends) if (n !== hide && n >= from && n <= to) { const [x, y] = this.mid(n); darn(c, x + o * k, y + o * k, k, rng('darn' + n)); }
+    });
     if (sewn.length) {
       const first = sewn[0], last = sewn[sewn.length - 1], has = new Set(sewn);
       // Solid stitches through sewn days, long loose basting across days still in chalk.
@@ -226,7 +234,7 @@ export class Sheet {
       while (a < last) {
         const both = has.has(a) && has.has(a + 1); let b = a + 1;
         while (b < last && (has.has(b) && has.has(b + 1)) === both) b++;
-        if (both) run(a, b, 0, RED, 4, [9, 11.3], 'rgba(255,133,120,.6)');
+        if (both) run(a, b, 0, RED, 3, [8, 12.3], 'rgba(255,133,120,.6)');
         else { c.globalAlpha = .55; run(a, b, 0, RED, 2.4, [4, 17.3], 'rgba(255,133,120,.4)'); c.globalAlpha = 1; }
         a = b;
       }
