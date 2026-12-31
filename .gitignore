@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+node_modules/
+live/worklog.txt
+# Never commit anyone's real entries
+year-quilt*.json
+backups/
