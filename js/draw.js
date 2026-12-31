@@ -223,19 +223,21 @@ export class Sheet {
     };
     (q.threads || []).forEach(({ from, to, starts, mends }, i) => {
       if (to < from) return; const o = i ? -13 : 13;
-      run(from, to, o, INDIGO, 2.6, [7, 5.5], 'rgba(190,200,255,.6)');
+      c.globalAlpha = .8; run(from, to, o, INDIGO, 2.1, [7, 6.5], 'rgba(190,200,255,.6)'); c.globalAlpha = 1;
       if (starts) { const [x, y] = this.mid(from); c.fillStyle = INDIGO; c.beginPath(); c.arc(x + o * k, y + o * k, 4 * k, 0, 7); c.fill(); }
       for (const n of mends) if (n !== hide && n >= from && n <= to) { const [x, y] = this.mid(n); darn(c, x + o * k, y + o * k, k, rng('darn' + n)); }
     });
     if (sewn.length) {
       const first = sewn[0], last = sewn[sewn.length - 1], has = new Set(sewn);
-      // Solid stitches through sewn days, long loose basting across days still in chalk.
+      // Fine, faint stitches through sewn days so the cloth carries the color; long loose basting across days still in chalk.
       let a = first;
       while (a < last) {
         const both = has.has(a) && has.has(a + 1); let b = a + 1;
         while (b < last && (has.has(b) && has.has(b + 1)) === both) b++;
-        if (both) run(a, b, 0, RED, 3, [8, 12.3], 'rgba(255,133,120,.6)');
-        else { c.globalAlpha = .55; run(a, b, 0, RED, 2.4, [4, 17.3], 'rgba(255,133,120,.4)'); c.globalAlpha = 1; }
+        c.globalAlpha = both ? .7 : .55;
+        if (both) run(a, b, 0, RED, 2, [6, 14.3], 'rgba(255,133,120,.6)');
+        else run(a, b, 0, RED, 2.4, [4, 17.3], 'rgba(255,133,120,.4)');
+        c.globalAlpha = 1;
         a = b;
       }
       const [x, y] = this.mid(first);

@@ -22,7 +22,7 @@ function chrome() {
   $('todayBtn').hidden = !mine; $('todayBtn').textContent = has ? "Change today's square" : "Add today's square"; $('todayBtn').className = has ? 'plain' : 'main';
   const y = Q.addDays(r.today, -1); $('yesterdayBtn').hidden = !(mine && y >= r.began && !r.days[y]); $('installBtn').hidden = !(phone && !sample && small.matches && !installed() && Object.keys(r.days).length < 2);
   const n = Q.dayNumber(r.today), end = n === Q.daysIn(S.year), tap = fingers.matches ? 'Tap' : 'Click'; let hint = '';
-  if (sample) hint = ''; else if (f?.s.family.closed) hint = 'The family invite was replaced. Ask for the new one, then open More, Family quilt.';
+  if (sample) hint = `The year starts at the center and winds outward. The last ${Q.daysIn(S.year) - 361} days hang below the corner.`; else if (f?.s.family.closed) hint = 'The family invite was replaced. Ask for the new one, then open More, Family quilt.';
   else if (S.trouble && f?.waiting()) hint = `Offline. ${f.waiting() === 1 ? 'One square' : f.waiting() + ' squares'} will be shared later.`;
   else if (!mine) hint = `${S.who === 'family' ? 'The family' : 'Your'} ${S.year} quilt. ${tap} any square to open that day.`;
   else if (n === 1 && !has) hint = `Today is the center knot. The ${S.year} quilt starts here.`;
