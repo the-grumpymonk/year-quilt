@@ -3,6 +3,7 @@ import { browser, server, sleep } from './cdp.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 const d = mkdtempSync('/tmp/yq-speed-'); writeFileSync(d + '/clock', '2027-03-01');
 const s = await server({ YEAR_QUILT_DATA: d, YEAR_QUILT_PORT: '47991', YEAR_QUILT_TEST_CLOCK: d + '/clock', YEAR_QUILT_TEST_WEATHER: 'off' }), b = await browser(process.argv.slice(2));
+await sleep(4000);        // a new test browser shuffles its windows for a few seconds, which would pause the page
 try {
   for (const [w, h, k] of [[1440, 900, 1], [1920, 1080, 1], [1920, 1080, 2]]) {
     const p = await b.page(w, h, k); await p.go('http://127.0.0.1:47991/?sample=2027');
