@@ -33,12 +33,13 @@ BACKUPS = DATA / "backups"
 LOCK = threading.RLock()
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml"}
+         ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml"}
 
 FEELINGS = {"joyful", "good", "calm", "ordinary", "tired", "worried", "sad", "frustrated"}
 FILLED = {"work", "family", "friends", "rest", "outdoors", "making", "chores", "travel", "learning", "health"}
 KINDS = {"clear", "partly", "cloudy", "fog", "rain", "storm", "snow", "wind"}
 TEMPS = {"freezing", "cold", "mild", "warm", "hot"}
+MARKS = {"remember", "hard"}
 MILESTONES = {"birthday", "newjob", "moving", "loss", "sobriety", "custom"}
 
 
@@ -170,12 +171,12 @@ def number(v, low, high):
     return v
 
 
-def fabric_names():
+def palette_names():
     src = (WEB / "js/square.js").read_text("utf-8")
-    return set(re.findall(r"(\w+): '#[0-9a-f]{6}'", src))
+    return set(re.findall(r"^  (\w+): pal\(", src, re.M))
 
 
-FABRICS = fabric_names()
+PALETTES = palette_names()
 
 
 def clean_weather(w):
@@ -191,24 +192,6 @@ def clean_weather(w):
     return out
 
 
-def clean_square(s):
-    if not isinstance(s, dict):
-        raise Bad("The square could not be read.")
-    word = re.compile(r"[a-z]{1,20}")
-    fabrics, prints = s.get("fabrics"), s.get("prints")
-    if not (isinstance(fabrics, list) and isinstance(prints, list) and 1 <= len(fabrics) == len(prints) <= 6):
-        raise Bad("The square could not be read.")
-    if not all(isinstance(f, str) and f in FABRICS for f in fabrics):
-        raise Bad("The square uses a fabric that isn't in the basket.")
-    if not all(isinstance(x, str) and word.fullmatch(x) for x in [*prints, s.get("block"), s.get("season")]):
-        raise Bad("The square could not be read.")
-    out = {"block": s["block"], "turn": int(number(s.get("turn", 0), 0, 3)), "fabrics": fabrics, "prints": prints,
-           "scale": int(number(s.get("scale", 0), 0, 2)), "season": s["season"]}
-    if s.get("mend"):
-        out["mend"] = True
-    return out
-
-
 def clean_day(date, e, old):
     if not isinstance(e, dict):
         raise Bad("That could not be read.")
@@ -219,7 +202,9 @@ def clean_day(date, e, old):
         raise Bad("What filled the day could not be read.")
     out = {"date": date, "feeling": one_of(e.get("feeling"), FEELINGS, "how the day felt"),
            "filled": sorted(set(filled))[:3], "note": text(e.get("note"), 400), "milestone": None,
-           "weather": clean_weather(e.get("weather")), "mend": e.get("mend") is True, "square": clean_square(e.get("square"))}
+           "weather": clean_weather(e.get("weather")), "mend": e.get("mend") is True}
+    if e.get("mark") is not None:
+        out["mark"] = one_of(e["mark"], MARKS, "how to mark the day")
     if e.get("held") is True and not out["mend"]:
         out["held"] = True
     m = e.get("milestone")
@@ -311,7 +296,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for k, v in (("Content-Type", kind), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
                      ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
                      ("Cross-Origin-Resource-Policy", "same-origin"), ("Cross-Origin-Opener-Policy", "same-origin"),
-                     ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
+                     ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; manifest-src 'self'; "
                       "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"), *extra):
             self.send_header(k, v)
         self.end_headers()
@@ -417,6 +402,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     d["settings"]["place"] = clean_place(b["place"])
                 if "milestones" in b:
                     d["settings"]["milestones"] = b["milestones"] is True
+                if "palette" in b:
+                    d["settings"]["palette"] = one_of(b["palette"], PALETTES, "a palette")
                 if "sobriety" in b:
                     s = b["sobriety"]
                     if s is not None:
