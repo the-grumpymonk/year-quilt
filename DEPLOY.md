@@ -1,6 +1,6 @@
-# Putting Year Quilt online
+# Giving Year Quilt its family sync
 
-Nothing here has been done yet. The app is **not online** and **not on anyone's phone**. This page is the plan.
+The app itself is online at https://the-grumpymonk.github.io/year-quilt/, but that address can't hold a family quilt. This page is the plan for an address that can. None of it has been done yet.
 
 ## What Ric does (about 5 minutes, once)
 1. Make a free account at **dash.cloudflare.com/sign-up** and confirm the email they send. Choose the free plan. No card is needed.

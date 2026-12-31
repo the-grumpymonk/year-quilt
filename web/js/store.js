@@ -1,6 +1,6 @@
 // Where the entries live. On Ric's computer: the small private server. On a phone: inside the phone, plus the family shelf.
 import { seasonOf, addDays, parse, iso, weatherKind, FIRST_PALETTE, PALETTES } from './square.js';
-import { Family, cleanEntry, forFamily, isDate } from './family.js';
+import { Family, cleanEntry, cleanReading, forFamily, thoughtForFamily, isDate } from './family.js';
 
 export async function openStore() {
   const here = ['127.0.0.1', 'localhost'].includes(location.hostname), says = async (path, name) => { try { const r = await fetch(path, { cache: 'no-store' }); return r.ok && (await r.json()).app === name; } catch { return false; } };
@@ -23,6 +23,7 @@ class Computer {
   load() { return this.api('state'); }
   async today() { return (await this.api('today')).today; }
   async saveDay(date, d) { return this.api('day/' + date, d); }
+  saveReading(date, r) { return this.api('reading/' + date, r); }
   unpick(date) { return this.api('unpick/' + date, {}); }
   settings(b) { return this.api('settings', b); }
   weather(date) { return this.api('weather?date=' + date); }
@@ -31,7 +32,7 @@ class Computer {
 // ---------------------------------------------------------------- a phone (or any browser at the web address)
 const openDb = () => new Promise((ok, no) => { const q = indexedDB.open('year-quilt', 1); q.onupgradeneeded = () => q.result.createObjectStore('kept'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); q.onblocked = () => no(new Error('blocked')); });
 const localDay = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
-const BASE = ['began', 'settings', 'sobriety', 'gone', 'person', 'family'];
+const BASE = ['began', 'settings', 'sobriety', 'gone', 'person', 'family', 'readings'];
 
 export class Phone {
   kind = 'phone'; wx = new Map(); dirty = new Set();
@@ -42,7 +43,7 @@ export class Phone {
   }
   async read() {
     const all = await new Promise((ok, no) => { const out = {}, q = this.db.transaction('kept').objectStore('kept').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return ok(out); out[c.key] = c.value; c.continue(); }; q.onerror = () => no(q.error); });
-    const s = this.s ||= {}; Object.assign(s, { began: localDay(), settings: {}, sobriety: null, gone: {}, person: null, family: null }, all.base || {}, { days: {}, shared: {} });
+    const s = this.s ||= {}; Object.assign(s, { began: localDay(), settings: {}, sobriety: null, gone: {}, person: null, family: null, readings: {} }, all.base || {}, { days: {}, shared: {} });
     s.settings = { place: null, milestones: true, palette: FIRST_PALETTE, ...s.settings }; this.isNew = !all.base;
     for (const [k, v] of Object.entries(all)) if (k.startsWith('day:')) s.days[k.slice(4)] = v; else if (k.startsWith('rec:')) s.shared[k.slice(4)] = v;
   }
@@ -57,7 +58,7 @@ export class Phone {
       t.oncomplete = () => { this.others?.postMessage(1); ok(); }; t.onabort = t.onerror = () => no(new Error("The phone couldn't save that. Its storage may be full. Your answers are still here."));
     });
   }
-  state() { const { s } = this; return { today: localDay(), began: s.began, settings: s.settings, sobriety: s.sobriety, days: s.days }; }
+  state() { const { s } = this; return { today: localDay(), began: s.began, settings: s.settings, sobriety: s.sobriety, days: s.days, readings: s.readings }; }
   async load() { return this.state(); }
   async today() { return localDay(); }
   async saveDay(date, d) {
@@ -68,10 +69,18 @@ export class Phone {
     try { await this.keep(['day', date], 'base'); } catch (x) { if (old) s.days[date] = old; else delete s.days[date]; if (gone) s.gone[date] = gone; s.sobriety = sober; throw x; }
     navigator.storage?.persist?.().catch(() => {}); return { day, sobriety: s.sobriety };
   }
+  /** changes only what is given: { read } or { ref, note, share } */
+  async saveReading(date, change) {
+    const { s } = this, old = s.readings[date]; if (!isDate(date) || date > localDay()) throw new Error("That day hasn't come yet.");
+    const at = this.fam.time(), r = { ...cleanReading({ ...old, ...change }), changed: at }, same = JSON.stringify(thoughtForFamily(old)) === JSON.stringify(thoughtForFamily(r)); if (!same) r.pub = at; else if (old?.pub) r.pub = old.pub;
+    if (r.note || r.read || r.pub) s.readings[date] = r; else delete s.readings[date];
+    try { await this.keep('base'); } catch (x) { if (old) s.readings[date] = old; else delete s.readings[date]; throw x; }
+    navigator.storage?.persist?.().catch(() => {}); return { reading: s.readings[date] || null };
+  }
   async unpick(date) { const { s } = this; if (s.days[date]) { delete s.days[date]; s.gone[date] = this.fam.time(); await this.keep(['day', date], 'base'); } }
   async settings(b) {
     const { s } = this; if ('place' in b) { const p = b.place; s.settings.place = p && { name: String(p.name || 'My place').slice(0, 60), lat: Math.round(p.lat * 10) / 10, lon: Math.round(p.lon * 10) / 10 }; this.wx.clear(); }
-    if ('milestones' in b) s.settings.milestones = !!b.milestones; if ('palette' in b && PALETTES[b.palette]) { s.settings.palette = b.palette; s.settings.paletteAt = this.fam.time(); }
+    if ('milestones' in b) s.settings.milestones = !!b.milestones; if ('readings' in b) s.settings.readings = b.readings === true; if ('palette' in b && PALETTES[b.palette]) { s.settings.palette = b.palette; s.settings.paletteAt = this.fam.time(); }
     if ('sobriety' in b) { if (b.sobriety && (!isDate(b.sobriety.start) || b.sobriety.start > localDay())) throw new Error('Please pick a start date that is today or earlier.'); s.sobriety = b.sobriety; if (s.person) s.person.at = this.fam.time(); }
     if (b.name && s.person) { s.person.name = b.name.trim().slice(0, 30); s.person.at = this.fam.time(); }
     await this.keep('base'); return { settings: s.settings, sobriety: s.sobriety };
@@ -104,11 +113,17 @@ export class Phone {
       const share = {}; if (v2) for (const k of ['note', 'event', 'sobriety']) if (typeof raw.share?.[k] === 'boolean') share[k] = raw.share[k];
       days[d] = { date: d, milestone: null, mark: null, mend: false, weather: null, ...e, note: e.note || '', share, sewn: at, changed: at, pub: v2 && Number.isSafeInteger(raw.pub) ? raw.pub : at, ...(v2 && raw.solo ? { solo: raw.solo === true ? true : 'earlier' } : {}) };
     }
+    const readings = {}; for (const [d, raw] of Object.entries(j.readings && typeof j.readings === 'object' ? j.readings : {})) {
+      const r = isDate(d) && cleanReading(raw), at = v2 ? raw?.changed : Date.parse(raw?.changed) || 1; if (!r || !Number.isSafeInteger(at) || !(r.note || r.read)) continue; if (!v2) delete r.share;
+      if (!(this.s.readings[d]?.changed >= at)) readings[d] = { ...r, changed: at, ...(v2 && Number.isSafeInteger(raw.pub) ? { pub: raw.pub } : {}) };
+    }
     const { s } = this, fresh = Object.keys(days).filter(d => !(s.days[d]?.changed >= days[d].changed)), family = v2 && /^[A-Za-z0-9_-]{43}$/.test(j.family?.secret) && /^[0-9a-f]{16}$/.test(j.person?.id) && !s.family;
-    return { v2, days, count: Object.keys(days).length, fresh, family: !!family, raw: j };
+    return { v2, days, count: Object.keys(days).length, fresh, readings, family: !!family, raw: j };
   }
-  async bringBack({ v2, days, fresh, family, raw }, share = true) {
+  async bringBack({ v2, days, fresh, readings = {}, family, raw }, share = true) {
     const { s } = this; for (const d of fresh) { s.days[d] = days[d]; delete s.gone[d]; if (s.family && !v2 && !share) s.days[d].solo = 'earlier'; }
+    for (const [d, r] of Object.entries(readings)) { const was = s.readings[d]; if (s.family && raw.family?.secret !== s.family.secret) { r.share = false; if (was?.pub) r.pub = this.fam.time(); } s.readings[d] = r; }      // words shared with one family are not passed on to another
+    if (raw.settings?.readings === true && s.settings.readings === undefined) s.settings.readings = true;
     if (isDate(raw.began) && raw.began < s.began) s.began = raw.began;
     if (!s.sobriety && isDate(raw.sobriety?.start)) s.sobriety = { start: raw.sobriety.start, show: raw.sobriety.show !== false, ...(v2 && raw.sobriety.share === true ? { share: true } : {}) };
     if (!s.settings.place && Number.isFinite(raw.settings?.place?.lat) && Number.isFinite(raw.settings.place.lon)) s.settings.place = { name: String(raw.settings.place.name || 'My place').slice(0, 60), lat: Math.round(raw.settings.place.lat * 10) / 10, lon: Math.round(raw.settings.place.lon * 10) / 10 };

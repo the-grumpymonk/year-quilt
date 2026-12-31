@@ -52,6 +52,13 @@ class T(unittest.TestCase):
         self.assertEqual(json.loads(self.ask("GET", "/api/state")[1])["days"]["2027-01-03"], old); self.assertEqual(f.read_bytes(), before)
         self.assertEqual(self.ask("POST", "/api/settings", {"palette": "neon"})[0], 400); self.assertEqual(self.ask("POST", "/api/settings", {"palette": "dusk"})[0], 200); self.assertEqual(self.saved()["settings"]["palette"], "dusk"); self.assertEqual(self.saved()["days"]["2027-01-03"], old)
         self.assertEqual(self.ask("POST", "/api/day/2027-01-05", {**DAY, "mark": "hard"})[0], 200); self.assertEqual(self.saved()["days"]["2027-01-05"]["mark"], "hard"); self.assertNotIn("square", self.saved()["days"]["2027-01-05"])
+    def test_readings_stay_apart_from_days(self):
+        self.ask("POST", "/api/day/2027-01-04", DAY); f = self.dir / "year-quilt.json"; before = self.saved(); self.assertNotIn("readings", before); raw = f.read_bytes(); self.ask("GET", "/api/state"); self.assertEqual(f.read_bytes(), raw)
+        self.assertEqual(self.ask("POST", "/api/settings", {"readings": True})[0], 200); self.assertIs(self.saved()["settings"]["readings"], True)
+        self.assertEqual(self.ask("POST", "/api/reading/2027-01-05", {"ref": "Psalm 23:1-3", "note": "  my   words "})[0], 200); self.ask("POST", "/api/reading/2027-01-05", {"read": True}); r = self.saved()["readings"]["2027-01-05"]
+        self.assertEqual((r["note"], r["read"], r["ref"]), ("my words", True, "Psalm 23:1-3")); self.assertEqual(self.saved()["days"], before["days"]); self.assertEqual(json.loads(self.ask("GET", "/api/export")[1])["readings"]["2027-01-05"]["note"], "my words")
+        for date, b in (("2027-01-06", {"note": "x"}), ("2027-02-30", {"note": "x"}), ("2027-01-05", [1]), ("2027-01-05", {"note": 4})): self.assertEqual(self.ask("POST", f"/api/reading/{date}", b)[0], 400, (date, b))
+        self.ask("POST", "/api/reading/2027-01-05", {"read": False, "note": ""}); self.assertEqual(self.saved()["readings"], {})
     def test_offline_weather(self):
         self.ask("POST", "/api/settings", {"place": {"name": "T", "lat": 12.3456, "lon": 65.4321}}); self.assertEqual(self.saved()["settings"]["place"], {"name": "T", "lat": 12.3, "lon": 65.4})
         self.assertEqual(json.loads(self.ask("GET", "/api/weather?date=2027-01-05")[1]), {"ok": False})

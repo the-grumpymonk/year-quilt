@@ -8,6 +8,7 @@ import { openStore } from './store.js';
 import { secretIn } from './box.js';
 import { $, S, kit, h, MONTHS, long, short, calm, small, fingers, installed, move, perf, hooks, today, thisYear, family, repaint, kick, moveCam, home, room, edges, say, open, close, mark, sync, refresh } from './core.js';
 import { openDay, askDay } from './day.js';
+import { readingPage } from './reading.js';
 import { more, colors, phoneHelp, joinPage } from './more.js';
 
 const KEEP = 'year-quilt-view';
@@ -20,6 +21,7 @@ function chrome() {
   $('yback').hidden = $('ynext').hidden = sample || first === now; $('yback').disabled = S.year <= first; $('ynext').disabled = S.year >= now;
   $('whose').hidden = sample || !f; for (const b of $('whose').children) b.setAttribute('aria-pressed', String(b.dataset.who === S.who)); for (const b of $('views').children) b.setAttribute('aria-pressed', String(b.dataset.view === S.view));
   $('todayBtn').hidden = !mine; $('todayBtn').textContent = has ? "Change today's square" : "Add today's square"; $('todayBtn').className = has ? 'plain' : 'main';
+  $('readingBtn').hidden = !(mine && r.settings.readings);
   const y = Q.addDays(r.today, -1); $('yesterdayBtn').hidden = !(mine && y >= r.began && !r.days[y]); $('installBtn').hidden = !(phone && !sample && small.matches && !installed() && Object.keys(r.days).length < 2);
   const n = Q.dayNumber(r.today), end = n === Q.daysIn(S.year), tap = fingers.matches ? 'Tap' : 'Click'; let hint = '';
   if (sample) hint = `The year starts at the center and winds outward. The last ${Q.daysIn(S.year) - 361} days hang below the corner.`; else if (f?.s.family.closed) hint = 'The family invite was replaced. Ask for the new one, then open More, Family quilt.';
@@ -114,7 +116,7 @@ async function start() {
   const wanted = ask.get('sample'), sy = /^\d{4}$/.test(wanted) ? +wanted : Q.yearOf(S.real.today) + (S.real.today.endsWith('12-31') ? 1 : 0), sample = hooks.sample = () => { S.sample ||= sampleYear(sy, ask.has('two')); show('sample', sy); };
   let first = 'cloth'; try { first = localStorage.getItem(KEEP) || first; } catch { /* fine */ } S.view = kit.view ? first : 'flat';
   S.preview || wanted ? sample() : show('real', S.year); resize(); look(S.view); hands(); addEventListener('resize', resize); small.addEventListener('change', resize);
-  $('todayBtn').onclick = () => askDay(today()); $('yesterdayBtn').onclick = () => askDay(Q.addDays(today(), -1)); $('moreBtn').onclick = more; $('colorsBtn').onclick = colors; $('installBtn').onclick = phoneHelp;
+  $('todayBtn').onclick = () => askDay(today()); $('yesterdayBtn').onclick = () => askDay(Q.addDays(today(), -1)); $('readingBtn').onclick = () => readingPage(today()); $('moreBtn').onclick = more; $('colorsBtn').onclick = colors; $('installBtn').onclick = phoneHelp;
   $('sampleBtn').onclick = sample; $('leaveSample').onclick = () => show('real', Q.yearOf(today())); $('yback').onclick = () => show('real', S.year - 1); $('ynext').onclick = () => show('real', S.year + 1);
   $('views').onclick = e => { const v = e.target.dataset.view; if (v) { close(true); look(v); } }; $('whose').onclick = e => { const w = e.target.dataset.who; if (w && w !== S.who) { S.who = w; close(true); repaint(); chrome(); } };
   $('zin').onclick = () => kit.flat.zoom(1.6); $('zout').onclick = () => kit.flat.zoom(1 / 1.6); $('zall').onclick = () => kit.flat.whole();

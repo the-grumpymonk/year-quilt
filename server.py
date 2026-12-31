@@ -218,6 +218,20 @@ def clean_day(date, e, old):
     return out
 
 
+def clean_reading(date, r, old):
+    """What was written about a daily reading. Kept apart from the days, so it can never change a square."""
+    if not isinstance(r, dict):
+        raise Bad("That could not be read.")
+    if real_date(date) > real_date(today()):
+        raise Bad("That day hasn't come yet.")
+    r = {**(old or {}), **r}
+    out = {"ref": text(r.get("ref"), 40), "note": text(r.get("note"), 600)}
+    if r.get("read") is True:
+        out["read"] = True
+    out["changed"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    return out
+
+
 def clean_place(p):
     if p is None:
         return None
@@ -395,6 +409,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if d["days"].pop(m[1], None):
                     save(d)
                 return self.reply(200, {"ok": True})
+            if m := re.fullmatch(r"/api/reading/(\d{4}-\d{2}-\d{2})", path):
+                kept = d.setdefault("readings", {})
+                r = clean_reading(m[1], b, kept.get(m[1]))
+                if r["note"] or r.get("read"):
+                    kept[m[1]] = r
+                else:
+                    kept.pop(m[1], None)
+                save(d)
+                return self.reply(200, {"reading": kept.get(m[1])})
             if path == "/api/settings":
                 if not isinstance(b, dict):
                     raise Bad("That could not be read.")
@@ -402,6 +425,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     d["settings"]["place"] = clean_place(b["place"])
                 if "milestones" in b:
                     d["settings"]["milestones"] = b["milestones"] is True
+                if "readings" in b:
+                    d["settings"]["readings"] = b["readings"] is True
                 if "palette" in b:
                     d["settings"]["palette"] = one_of(b["palette"], PALETTES, "a palette")
                 if "sobriety" in b:

@@ -3,7 +3,9 @@
 A quilt that grows one square every day. (Working name. Version 2: new square rules, palettes, a phone app and a shared family quilt.)
 
 **On this computer:** choose **Year Quilt** in the app launcher.
-**On a phone:** built and tested here, but **not online yet**. See `DEPLOY.md` for the one thing Ric needs to do.
+**On a phone:** open https://the-grumpymonk.github.io/year-quilt/ and choose **Put this on your phone**.
+
+The family quilt can't connect from that address yet: it needs a small sync service that has not been set up. See `DEPLOY.md`.
 
 ## How a day becomes a square
 | What happened | What it changes |
@@ -23,10 +25,19 @@ Look at the quilt **Hanging** (moving cloth), **Flat** (drag, pinch, tap) or as 
 
 Days you miss stay as chalk outlines. The sobriety thread is blue; a slip is mended in gold and the thread goes on. "See a sample year" is made up and never saved.
 
+## Daily readings (optional)
+Off until you turn it on: **More, Daily readings**.
+- **Morning:** a few Bible verses, an "I read it" button if you want it, and a button that opens the passage at bible.com. **From 5 in the evening:** the same verses with a question and a place to write.
+- 104 readings, one a day, then they start again. The same date always gives the same reading. They are inside the app and work without a connection.
+- They never change the quilt. Skipping a day does nothing, and there is no streak or count.
+- What you write is just yours. In a family quilt you can share it, one day at a time. It is included in **Save a copy**.
+- bible.com learns which passage you opened, only when you press that button.
+- Verses are from the World English Bible, which is in the public domain.
+
 ## The family quilt (phone version)
 - One quilt, two people, each on their own phone. If both answer a day, its square is two halves joined corner to corner.
 - Join with a private invite: a link or a barcode.
-- **Just you, unless you choose to share it:** every written line and everything about sobriety. You can also keep a whole day back. The family quilt gives no sign of it.
+- **Just you, unless you choose to share it:** every written line, anything you write about a daily reading, and everything about sobriety. You can also keep a whole day back. The family quilt gives no sign of it.
 - Squares are scrambled on the phone before they are sent. The website holding them can't read them.
 - Works without a connection and catches up later.
 - There is no password reset. If every phone and the invite are lost, the family quilt is lost. **More, Save a copy** makes a file that brings it all back. That file is not scrambled, so keep it private.
@@ -43,14 +54,17 @@ Days you miss stay as chalk outlines. The sobriety thread is blue; a slip is men
 4. The app is this folder. Your entries are in `~/.local/share/year-quilt/`. Keep those if you might want them.
 
 ## Not done yet
-- Not online, and never tried on a real phone. `DEPLOY.md` has the list to check.
+- The family quilt's sync service is not set up, so the online app can't start or join a family quilt yet.
+- `DEPLOY.md` has a list of things to check on real phones.
 - One milestone per day. Two people per family quilt.
 - No reminders.
 - The framed wall screen and ordering a real quilt are later stages. Squares are built only from squares, triangles and strips in named fabrics, so a real quilter could follow them. Gold and threads would be stitched on top.
 
 ## For whoever works on it next
+- **Online:** GitHub Pages serves the `gh-pages` branch, which is the `web/` folder: push `main`, then `git subtree push --prefix web origin gh-pages`. Only with Ric's OK.
 - **Rules and drawing:** `web/js/square.js` (answers to squares, palettes, the reasons), `draw.js`, `cloth.js` (physics), `view.js` (hanging), `flat.js`, `sample.js`.
-- **Screens:** `core.js` (shared parts), `day.js` (one day), `more.js` (colors, family, copies), `app.js`.
+- **Screens:** `core.js` (shared parts), `day.js` (one day), `more.js` (colors, family, copies), `reading.js` (the daily reading), `app.js`.
+- **Daily readings:** `readings.js` is the list and picks the day's reading. Adding or moving any changes which day gets which. After editing it, run `tools/check-readings.py`, which compares every word with the World English Bible. What people write is kept in `readings`, apart from `days`, and is synced as its own `thought` record only when shared.
 - **Keeping and sharing:** `store.js` (computer or phone), `family.js` (sync), `box.js` (scrambling), `qr.js`.
 - **Servers:** `server.py` is this computer's private one. `worker/sync.js` is the family shelf; `worker/index.js` runs it at Cloudflare and `worker/local.mjs` runs it here for tests.
 - After changing anything in `web/`, run `node tools/stamp.mjs`, or phones won't see the change.
