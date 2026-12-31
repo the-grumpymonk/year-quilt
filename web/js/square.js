@@ -173,7 +173,7 @@ export function makeSquare(e, paletteId = FIRST_PALETTE) {
     why.push({ of: 'event', label, does: b.says(cloth), swatch: { border: sq.border } });
     if (event === 'loss' || e.mend) { sq.mend = true; why.push({ of: 'mend', label: event === 'loss' ? 'Remembering' : event === 'mended' ? 'It goes on' : 'A mend in the thread', does: 'gold stitching that holds the square together', swatch: { fabric: 'old gold' } }); }
     if (e.milestone && e.mark) why.push({ of: 'mark', label: labelOf(MARKS, e.mark), does: quiet ? 'the dark background' : 'the bright background and deep shade', swatch: { fabric: ground } });
-    else why.push({ of: 'ground', label: 'Because it stands out', does: quiet ? `${an(ground)} background instead of the everyday ${P.ground}` : `a brighter background, ${ground}, and the deep version of the shade`, swatch: { fabric: ground } });
+    else why.push({ of: 'ground', label: quiet ? 'Set apart, quietly' : 'Because it stands out', does: quiet ? `${an(ground)} background instead of the everyday ${P.ground}` : `a brighter background, ${ground}, and the deep version of the shade`, swatch: { fabric: ground } });
   } else why.push({ of: 'ground', label: 'An everyday square', does: `${ground} behind it, like every other everyday square`, swatch: { fabric: ground } });
   return sq;
 }
