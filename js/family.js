@@ -31,6 +31,13 @@ export function forFamily(e) {
   return cleanEntry(o);
 }
 
+/** What someone wrote about a daily reading. It has its own place, apart from the squares, so it can never change one. */
+export function cleanReading(r) {
+  if (!r || typeof r !== 'object') return null; const o = { ref: words(r.ref, 40), note: words(r.note, 600) }; if (r.read === true) o.read = true; if (r.share === true) o.share = true; return o;
+}
+/** What the family may see of it: nothing at all, unless the person chose to share those words. Whether it was read is never shared. */
+export const thoughtForFamily = r => r?.share === true && words(r.note, 600) ? { ref: words(r.ref, 40), note: words(r.note, 600) } : null;
+
 export class Trouble extends Error { constructor(kind, text) { super(text); this.kind = kind; } }
 const SAY = {
   offline: "The family quilt can't be reached right now. Your squares are safe on this phone and will be shared later.",
@@ -42,11 +49,11 @@ const SAY = {
 const trouble = k => new Trouble(k, SAY[k]);
 
 /**
- * state: { days: {date: entry}, gone: {date: when}, settings: {palette, paletteAt}, sobriety, person: {id, name, joined, at}, family: {secret, seq, closed, next}, shared: {key: record} }
+ * state: { days: {date: entry}, readings: {date: {ref, note, read, share, changed, pub}}, gone: {date: when}, settings: {palette, paletteAt}, sobriety, person: {id, name, joined, at}, family: {secret, seq, closed, next}, shared: {key: record} }
  * keep(what...): saves parts of the state: 'base', ['day', date], ['rec', key], 'all'
  */
 export class Family {
-  constructor(state, keep, { fetch: f = (...a) => fetch(...a), now = () => Date.now(), base = '' } = {}) { this.s = state; this.keep = keep; this.fetch = f; this.now = now; this.base = base; this.names = new Map(); }
+  constructor(state, keep, { fetch: f = (...a) => fetch(...a), now = () => Date.now(), base = '' } = {}) { this.s = state; state.readings ||= {}; this.keep = keep; this.fetch = f; this.now = now; this.base = base; this.names = new Map(); }
   get on() { return !!this.s.family; }
   /** later than anything seen so far, even if a clock is wrong */
   time() { let t = this.now(); for (const r of Object.values(this.s.shared)) if (r.c >= t) t = r.c + 1; return t; }
@@ -63,11 +70,12 @@ export class Family {
     throw trouble({ 404: 'unknown', 403: 'unknown', 410: 'closed', 507: 'full' }[r.status] || (r.status >= 500 || r.status === 429 || !j ? 'offline' : 'wrong'));
   }
 
-  // ---- records: { t: 'day', p: person, d: date, c: when, e } | { t: 'person', p, n: name, j: joined, c, left, thread } | { t: 'quilt', c, palette }
-  keyOf(r) { return r.t === 'day' ? `day|${r.p}|${r.d}` : r.t === 'person' ? `person|${r.p}` : 'quilt'; }
+  // ---- records: { t: 'day', p: person, d: date, c: when, e } | { t: 'thought', p, d, c, e: { ref, note } } | { t: 'person', p, n: name, j: joined, c, left, thread } | { t: 'quilt', c, palette }
+  keyOf(r) { return r.t === 'day' || r.t === 'thought' ? `${r.t}|${r.p}|${r.d}` : r.t === 'person' ? `person|${r.p}` : 'quilt'; }
   tidy(r) {
     if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.c)) return null; const p = /^[0-9a-f]{16}$/.test(r.p);
     if (r.t === 'day' && p && isDate(r.d)) { const e = r.e === null ? null : cleanEntry(r.e); return e || r.e === null ? { t: 'day', p: r.p, d: r.d, c: r.c, e } : null; }
+    if (r.t === 'thought' && p && isDate(r.d)) { const e = r.e === null ? null : thoughtForFamily({ ...r.e, share: true }); return e || r.e === null ? { t: 'thought', p: r.p, d: r.d, c: r.c, e } : null; }
     if (r.t === 'person' && p && Number.isSafeInteger(r.j)) return { t: 'person', p: r.p, n: words(r.n, 30) || 'Someone', j: r.j, c: r.c, ...(r.left ? { left: true } : {}), ...(r.thread && isDate(r.thread.start) ? { thread: { start: r.thread.start } } : {}) };
     return r.t === 'quilt' && PALETTES[r.palette] ? { t: 'quilt', c: r.c, palette: r.palette } : null;
   }
@@ -87,6 +95,7 @@ export class Family {
     const who = s.shared['person|' + me.id]; if (who && who.c > me.at) { me.name = who.n; me.joined = who.j; me.at = who.c; moved = true; }
     if (moved) this.keep('base');
     for (const r of Object.values(s.shared)) {
+      if (r.t === 'thought' && r.p === me.id) { this.settleThought(r); continue; }
       if (r.t !== 'day' || r.p !== me.id) continue; const e = s.days[r.d];
       if (!e) { if (r.e && !(s.gone[r.d] >= r.c)) { const { note, ...rest } = r.e; s.days[r.d] = { date: r.d, note: note || '', milestone: null, mark: null, mend: false, weather: null, ...rest, share: { ...(note ? { note: true } : {}), ...(rest.mend || rest.held || rest.milestone?.kind === 'sobriety' ? { sobriety: true } : {}) }, sewn: r.c, changed: r.c, pub: r.c }; delete s.gone[r.d]; this.keep(['day', r.d], 'base'); } continue; }
       const now = forFamily(e); if (r.c <= this.stamp(e) || flat(now) === flat(r.e)) continue;
@@ -97,12 +106,20 @@ export class Family {
       this.keep(['day', r.d]);
     }
   }
+  settleThought(r) {
+    const { s } = this, e = s.readings[r.d], now = thoughtForFamily(e); if (e ? r.c <= (e.pub || 0) || flat(now) === flat(r.e) : !r.e) return;
+    if (!r.e) { e.share = false; e.pub = r.c; }
+    else if (e?.note && !now && e.note !== r.e.note) return;          // different private words on this phone are never written over
+    else s.readings[r.d] = { ...e, ...r.e, share: true, changed: Math.max(e?.changed || 0, r.c), pub: r.c };
+    this.keep('base');
+  }
   /** everything the family should have that it doesn't have yet */
   wants() {
     const { s } = this, me = s.person, out = [], add = r => out.push({ key: this.keyOf(r), r });
     for (const [key, r] of Object.entries(s.shared)) if (!r.rev) { const { rev, on, ...rest } = r; out.push({ key, r: rest }); }         // a new shelf, or one that lost things
     const known = k => s.shared[k]?.rev ? s.shared[k] : null;
     for (const [d, e] of Object.entries(s.days)) { const now = forFamily(e), k = known(this.mine(d)); if (k ? flat(k.e) !== flat(now) && (k.c < this.stamp(e) || (k.c === this.stamp(e) && flat(now) > flat(k.e))) : now) add({ t: 'day', p: me.id, d, c: this.stamp(e), e: now }); }
+    for (const [d, r] of Object.entries(s.readings)) { const now = thoughtForFamily(r), k = known(`thought|${me.id}|${d}`), c = r.pub || r.changed; if (k ? flat(k.e) !== flat(now) && (k.c < c || (k.c === c && flat(now) > flat(k.e))) && (now || r.pub) : now) add({ t: 'thought', p: me.id, d, c, e: now }); }
     for (const [d, c] of Object.entries(s.gone)) { const k = known(this.mine(d)); if (k?.e && k.c < c) add({ t: 'day', p: me.id, d, c, e: null }); }
     const p = this.tidy({ t: 'person', p: me.id, n: me.name, j: me.joined, c: me.at, left: me.left, thread: s.sobriety?.share && s.sobriety.show !== false ? { start: s.sobriety.start } : null }), kp = known('person|' + me.id);
     if (!kp || kp.c < p.c) add(p);
@@ -149,6 +166,7 @@ export class Family {
     const t = this.time(), old = this.s.person; this.s.shared = {}; this.s.family = { secret, seq: 0 };
     this.s.person = { id: id || old?.id || newId(), name: words(name, 30) || 'Me', joined: !id && old?.joined || t, at: t };
     for (const e of Object.values(this.s.days)) if (!bring) e.solo ||= 'earlier'; else if (e.solo === 'earlier') delete e.solo;      // `true` means the person chose to keep that day back
+    if (!bring) for (const r of Object.values(this.s.readings)) if (r.share) { r.share = false; r.pub = t; }
     this.keep('all');
   }
   start(name, bring) { return this.alone(() => this.#start(name, bring)); }
@@ -173,12 +191,12 @@ export class Family {
   async #leave(takeOut) {
     const f = this.s.family; if (!f.closed) {
       await this.round(); const t = this.time(); this.s.person.left = true; this.s.person.at = t;
-      if (takeOut) for (const r of Object.values(this.s.shared)) if (r.t === 'day' && r.p === this.s.person.id && r.e) { r.c = t; r.e = null; r.push = true; }
+      if (takeOut) for (const r of Object.values(this.s.shared)) if ((r.t === 'day' || r.t === 'thought') && r.p === this.s.person.id && r.e) { r.c = t; r.e = null; r.push = true; }
       const items = []; for (const [key, r] of Object.entries(this.s.shared)) if (r.push) { const { push, rev, ...rest } = r, id = await this.nameOf(key); items.push({ id, base: rev, body: await (await this.box()).seal(id, rest) }); }
       for (let i = 0; i < items.length; i += 50) await this.ask('push', { items: items.slice(i, i + 50) });
       const key = 'person|' + this.s.person.id, id = await this.nameOf(key), { n, j, p } = this.s.shared[key]; await this.ask('push', { items: [{ id, base: this.s.shared[key].rev, body: await (await this.box()).seal(id, { t: 'person', p, n, j, c: t, left: true }) }] });
     }
-    const t = this.time(); this.s.family = null; this.s.shared = {}; delete this.s.person.left; if (takeOut) for (const e of Object.values(this.s.days)) e.pub = t; this.keep('all');
+    const t = this.time(); this.s.family = null; this.s.shared = {}; delete this.s.person.left; if (takeOut) { for (const e of Object.values(this.s.days)) e.pub = t; for (const r of Object.values(this.s.readings)) if (r.share) r.pub = t; } this.keep('all');
   }
   /** Makes a new invite. Everything moves to a new shelf under a new lock, then the old shelf is emptied. */
   replace() { return this.alone(() => this.#replace()); }
@@ -208,5 +226,7 @@ export class Family {
     const at = id => { const i = order.findIndex(p => p.id === id); return i < 0 ? 99 : i; }; for (const parts of Object.values(out)) parts.sort((a, b) => at(a.id) - at(b.id));
     return out;
   }
+  /** what the others chose to share about one day's reading */
+  thoughts(date) { const me = this.s.person, order = this.people(); return Object.values(this.s.shared).filter(r => r.t === 'thought' && r.d === date && r.e && r.p !== me.id).map(r => ({ name: order.find(p => p.id === r.p)?.name || 'Someone', ...r.e })); }
   waiting() { try { return this.wants().filter(w => w.r.t === 'day').length; } catch { return 0; } }
 }

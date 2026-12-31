@@ -3,6 +3,7 @@ import * as Q from './square.js';
 import { Sheet, drawSquare } from './draw.js';
 import { sampleYear } from './sample.js';
 import { secretIn } from './box.js';
+import { readingPage } from './reading.js';
 import { qr } from './qr.js';
 import { $, S, kit, h, chip, fabric, open, close, say, repaint, today, palette, family, hooks, sync, refresh, installed, isApple, small, locate } from './core.js';
 
@@ -17,6 +18,7 @@ export function more() {
     phone() && !installed() && row('Put this on your phone', 'So it opens like any other app', phoneHelp),
     row('Place, for the weather', place ? place.name : 'Not chosen yet', placePage),
     row('Milestones and sobriety thread', S.real.sobriety ? (S.real.sobriety.show ? 'Your thread is showing' : 'Your thread is hidden') : 'Both are optional', threadPage),
+    row('Daily readings', S.real.settings.readings ? 'On. A few Bible verses each day' : 'Off. A few Bible verses each day, if you like', readingsPage),
     row(phone() ? 'Save a copy, or bring one back' : 'Save a copy', phone() ? 'Everything on this phone, in one file' : 'Your words and squares', copies),
     row('See a sample year', 'A finished quilt of made-up days', () => { close(true); hooks.sample(); }))]);
 }
@@ -40,8 +42,8 @@ export function colors() {
 // ---------------------------------------------------------------- the family quilt
 const PRIVATE = () => h('ul', { class: 'plainlist' }, ['Shared: how your day felt, what filled it, the weather, and the days you mark.', 'Just yours, unless you choose to share it: every line you write, and everything about sobriety.', 'You can keep a whole day to yourself. The family quilt gives no sign of anything you keep back.', 'Squares are scrambled on your phone before they are sent. The website that holds them can’t read them.'].map(t => h('li', {}, t)));
 const LOSE = 'There is no password reset. If every phone and the invite are lost, the family quilt is lost too. A saved copy protects you: More, then Save a copy.';
-const kept = () => Object.values(S.real.days).filter(e => e.solo !== true).length;
-function bringBox(state, redraw) { const n = kept(); if (!n) { state.bring = true; return null; } return h('div', { class: 'box' }, h('p', {}, `This phone already has ${n} ${n === 1 ? 'day' : 'days'}. Add ${n === 1 ? 'it' : 'them'} to the family quilt? Written lines and sobriety stay just yours either way.`), h('div', { class: 'chips' }, chip('Yes, add them', state.bring === true, () => { state.bring = true; redraw(); }), chip('No, keep them to myself', state.bring === false, () => { state.bring = false; redraw(); }))); }
+const kept = () => Object.values(S.real.days).filter(e => e.solo !== true).length, sharedBefore = () => Object.values(S.real.readings || {}).some(r => r.share && r.note);
+function bringBox(state, redraw) { const n = kept(); if (!n && sharedBefore()) return h('div', { class: 'box' }, h('p', {}, 'You shared some words about a daily reading before. Share them with this family quilt too?'), h('div', { class: 'chips' }, chip('Yes, share them', state.bring === true, () => { state.bring = true; redraw(); }), chip('No, keep them to myself', state.bring === false, () => { state.bring = false; redraw(); }))); if (!n) { state.bring = true; return null; } return h('div', { class: 'box' }, h('p', {}, `This phone already has ${n} ${n === 1 ? 'day' : 'days'}. Add ${n === 1 ? 'it' : 'them'} to the family quilt? Written lines and sobriety stay just yours either way.`), h('div', { class: 'chips' }, chip('Yes, add them', state.bring === true, () => { state.bring = true; redraw(); }), chip('No, keep them to myself', state.bring === false, () => { state.bring = false; redraw(); }))); }
 
 export function familyPage() {
   if (!phone()) return open('Family quilt', [h('p', {}, 'A family quilt is shared between two phones, so it lives in the phone version of Year Quilt.'), soft('This computer keeps its own private quilt and never sends it anywhere. If you want these squares on your phone: choose Save a copy here, move the file to your phone, then use Bring back a copy there.')], { from: more });
@@ -128,6 +130,14 @@ function threadPage() {
   open('Milestones and thread', [h('h3', {}, 'Milestones'), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.real.settings.milestones, onchange: e => send({ milestones: e.target.checked }, err) }), h('span', {}, 'Let me add milestones, like a birthday, a new job, a move or a loss')), h('h3', {}, 'Sobriety thread'), box, err], { from: more }); draw();
 }
 
+// ---------------------------------------------------------------- daily readings
+function readingsPage() {
+  const err = alarm(), box = h('div', { class: 'stack' }), here = phone() ? 'phone' : 'computer', draw = () => box.replaceChildren(...[S.real.settings.readings && button("Open today's reading", () => readingPage(today(), readingsPage), 'btn full')].filter(Boolean));
+  open('Daily readings', [h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'readings', checked: !!S.real.settings.readings, onchange: async e => { const on = e.target.checked; if (await send({ readings: on }, err)) { draw(); hooks.chrome(); } else e.target.checked = !on; } }), h('span', {}, 'Show me a short Bible reading each day')), box,
+    h('p', {}, 'A few verses for the morning. In the evening, the same verses again with a question and a place to write, if you feel like it.'), h('p', {}, 'Skip any day you want. Readings never change your quilt, and nothing is counted.'),
+    soft(`What you write stays on this ${here}${phone() ? ', unless you choose to share it with your family quilt' : ''}. It is included when you save a copy.`), soft('The verses are inside the app and work without a connection. “Open in the Bible app” goes to bible.com, which then knows which passage you opened. Nothing is sent there unless you press it.'), soft('Verses are from the World English Bible, which is in the public domain.'), err], { from: more }); draw();
+}
+
 // ---------------------------------------------------------------- copies
 /** hands a file to the phone's share sheet where there is one, or saves it the ordinary way */
 async function give(blob, name) {
@@ -142,8 +152,9 @@ function copies() {
     h('h3', {}, 'Bring back a copy'), h('p', {}, 'Choose a file saved here, or one saved by Year Quilt on the computer.'), file, h('div', { class: 'stack' }, button('Choose a file', () => file.click(), 'btn full')), err], { from: more });
 }
 function bringPage(plan) {
-  const err = alarm(), n = plan.fresh.length, fam = family(), ask = fam && !plan.v2 && n > 0, days = k => `${k} ${k === 1 ? 'day' : 'days'}`, go = share => async () => { try { await S.store.bringBack(plan, share); if (S.store.fam.on) S.who = 'family'; await refresh(); close(); say(plan.family ? 'Everything is back.' : n ? `${days(n)} brought in.` : 'Nothing new to bring in.'); sync(true); } catch (e) { err.textContent = e.message; } };
+  const err = alarm(), n = plan.fresh.length, wrote = Object.values(plan.readings).filter(r => r.note).length, extra = Object.keys(plan.readings).length, fam = family(), ask = fam && !plan.v2 && n > 0, days = k => `${k} ${k === 1 ? 'day' : 'days'}`, go = share => async () => { try { await S.store.bringBack(plan, share); if (S.store.fam.on) S.who = 'family'; await refresh(); close(); say(plan.family ? 'Everything is back.' : n ? `${days(n)} brought in.` : extra ? 'Your readings are back.' : 'Nothing new to bring in.'); sync(true); } catch (e) { err.textContent = e.message; } };
   open('Bring back a copy', [h('p', {}, `This copy has ${days(plan.count)}. ${n === plan.count ? 'All of them are' : `${n} ${n === 1 ? 'is' : 'are'}`} new to this phone, or newer than what is here. Nothing newer on this phone is replaced.`), plan.family && h('p', {}, `It also holds a family quilt. This phone will join it again as ${plan.raw.person.name}.`),
+    wrote > 0 && h('p', {}, `It also has what you wrote about ${wrote === 1 ? 'one daily reading' : wrote + ' daily readings'}.`),
     ask && h('p', {}, 'Add these days to the family quilt? Written lines and sobriety stay just yours either way.'), err, h('div', { class: 'stack' }, ask ? [button('Yes, add them to the family quilt', go(true), 'btn full'), button('No, keep them to myself', go(false), 'btn full')] : button('Bring them in', go(true), 'btn full'))], { from: copies });
 }
 function picture() {

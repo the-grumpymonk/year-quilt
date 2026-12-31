@@ -2,6 +2,7 @@
 import * as Q from './square.js';
 import { needle, drawSquare, BACKING } from './draw.js';
 import { forFamily } from './family.js';
+import { readingPage } from './reading.js';
 import { $, S, kit, h, long, short, chip, square, fabric, open, close, mark, say, repaint, kick, moveCam, home, move, calm, today, palette, family, hooks, sync, threadsOf, locate } from './core.js';
 
 const me = () => S.store?.s?.person?.id, mineOf = date => S.mode === 'real' ? S.real.days[date] : null;
@@ -47,6 +48,7 @@ function showDay(n, day, onlyMine) {
     sample && h('p', { class: 'soft' }, 'A made-up day from the sample year.'), onlyMine && h('p', { class: 'soft' }, 'You kept this day just for yourself. In the family quilt it looks like any other open day.'),
     square(day.sq, date, 250, 'big', inWords(day)), h('h3', {}, 'Why it looks like this'), reasons(day), h('div', { class: 'words' }, said), h('dl', {}, row('Weather', weatherWords(w)), thread),
     kept.length ? h('div', { class: 'box kept' }, h('p', {}, h('b', {}, 'Only on this phone')), kept.map(k => h('p', {}, k)), h('p', { class: 'soft' }, 'Nobody else can see this, and the family square gives no sign of it.')) : null,
+    !sample && date <= today() && (S.real.settings.readings || family()?.thoughts(date).length > 0) && h('p', {}, h('button', { type: 'button', class: 'link', onclick: () => readingPage(date, () => openDay(n)) }, 'The reading for this day')),
     S.mode === 'real' && h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => askDay(date) }, !mine ? 'Add my half' : fam && parts.length > 1 ? 'Change my half' : 'Change this square'), mine && h('button', { class: 'link', onclick: ev => unpick(ev.target, date) }, fam && parts.length > 1 ? 'Take my half out' : 'Take it out')),
   ], { bar: [h('button', { disabled: !b, 'aria-label': 'Square before', onclick: () => openDay(b) }, '‹'), h('button', { disabled: !f, 'aria-label': 'Next square', onclick: () => openDay(f) }, '›')] });
 }
