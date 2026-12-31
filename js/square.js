@@ -62,6 +62,7 @@ export function rng(text) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+const tone = f => { const h = FABRICS[f]; return [1, 3, 5].reduce((s, i, k) => s + parseInt(h.slice(i, i + 2), 16) * [.3, .59, .11][k], 0) / 255; };
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 
 export function weatherKind(code, windMph = 0) {
@@ -123,7 +124,10 @@ export function makeSquare(e) {
   const season = seasonOf(e.date), w = e.weather || null;
   const c = rng(`${e.date}|${w?.kind || ''}|${w?.temp || ''}|cloth`), [G, M, A] = palette(w, season);
   const ground = pick(c, G);
-  const main = pick(c, M.filter(x => x !== ground)), accent = pick(c, A.filter(x => x !== ground && x !== main));
+  // keep enough contrast for the pattern to show; fog is allowed to stay soft
+  const apart = (list, from, d) => { const far = list.filter(x => from.every(y => x !== y && Math.abs(tone(x) - tone(y)) >= d)); return far.length ? far : list.filter(x => !from.includes(x)); };
+  const soft = w?.kind === 'fog' ? .06 : .13;
+  const main = pick(c, apart(M, [ground], soft)), accent = pick(c, apart(A, [ground, main], soft));
   const b = rng(`${e.date}|${e.feeling}|block`);
   const kinds = (e.filled || []).map(id => (FILLED.find(f => f[0] === id) || [])[2]).filter(Boolean).sort();
   const p = rng(`${e.date}|${kinds.join()}|print`);

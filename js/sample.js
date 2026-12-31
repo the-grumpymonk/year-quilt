@@ -13,7 +13,7 @@ export function sampleYear(year) {
   const r = rng('sample year 7'), days = new Map(), count = daysIn(year), f = Object.keys(NOTES);
   const special = {
     41: ['birthday', 'A made-up friend turned 40', 'joyful'], 83: ['newjob', 'First day at the garden shop', 'good'], 152: ['moving', 'Keys to the blue house', 'joyful'],
-    201: ['loss', 'Remembering a made-up grandfather', 'sad'], 236: ['birthday', 'Cake in the backyard', 'joyful'], 264: ['sobriety', 'Two hundred days', 'calm'], 300: ['custom', 'Finished the long trail', 'joyful'],
+    201: ['loss', 'A made-up grandfather', 'sad'], 236: ['birthday', 'Cake in the backyard', 'joyful'], 264: ['sobriety', 'Two hundred days', 'calm'], 300: ['custom', 'Finished the long trail', 'joyful'],
   };
   const start = 65, slip = 178; let drift = 0, mood = 1.5, last = '';
   for (let n = 1; n <= count; n++) {
