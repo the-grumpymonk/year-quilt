@@ -8,8 +8,8 @@ export async function shelf(port, dir = mkdtempSync('/tmp/yq-shelf-')) {
   return { url: `http://127.0.0.1:${port}/`, dir, text: () => readdirSync(dir).map(f => readFileSync(dir + '/' + f, 'latin1')).join(''), stop: () => new Promise(r => { p.once('exit', r); p.kill(); }) };
 }
 /** one person's phone: a separate browser profile */
-export async function phone({ w = 390, h = 844, k = 2, date = '2027-03-10', agent, wx = { code: 63, high: 38, low: 30, wind: 8 }, touch = true, errors = [] } = {}) {
-  const b = await browser(['--enable-unsafe-swiftshader']), p = await b.page(w, h, k), out = { b, p, date, wx, asked: [], online: true };
+export async function phone({ w = 390, h = 844, k = 2, date = '2027-03-10', agent, wx = { code: 63, high: 38, low: 30, wind: 8 }, touch = true, gl = true } = {}) {
+  const b = await browser(gl ? ['--enable-unsafe-swiftshader'] : ['--disable-gpu', '--disable-3d-apis']), p = await b.page(w, h, k), out = { b, p, date, wx, asked: [], online: true };
   if (touch) { await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: k, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } }); await p.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); }
   if (agent) await p.send('Emulation.setUserAgentOverride', { userAgent: agent, platform: /iPhone/.test(agent) ? 'iPhone' : 'Linux armv81' });
   await p.send('Emulation.setFocusEmulationEnabled', { enabled: true });

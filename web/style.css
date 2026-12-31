@@ -145,7 +145,7 @@ label.check { margin-top: 20px; } h3 + label.check { margin-top: 0; }
   header { flex-wrap: wrap; gap: 6px 8px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); }
   h1 { font-size: 19px; } #year { font-size: 17px; } #colorsBtn, #sampleBtn { display: none; } #moreBtn { order: 1; } .gap { order: 0; }
   #years button { width: 44px; height: 44px; margin: 0 -6px; } button.plain, button.main { min-height: 46px; } #moreBtn { min-width: 64px; }
-  #now { display: block; order: 2; width: 100%; font-size: 14px; } #views { order: 3; } #whose { order: 4; margin-left: auto; } .seg button { min-height: 44px; padding: 7px 12px; }
+  #now { display: block; order: 2; width: 100%; font-size: 14px; } #views { order: 3; } #whose { order: 4; margin-left: auto; } .seg button { min-width: 44px; min-height: 44px; padding: 7px 12px; }
   #banner { top: calc(116px + env(safe-area-inset-top)); } #banner button { min-height: 44px; }
   #dock { bottom: calc(12px + env(safe-area-inset-bottom)); padding: 0 12px; } #dock > div { flex-wrap: wrap; justify-content: center; gap: 8px; } #hint { margin: 0 auto 10px; max-width: 340px; }
   #zoom { right: 0; left: 0; bottom: var(--foot, 76px); display: flex; justify-content: center; }
@@ -155,6 +155,7 @@ label.check { margin-top: 20px; } h3 + label.check { margin-top: 0; }
   .foot { margin: 20px -18px calc(-24px - env(safe-area-inset-bottom)); padding: 14px 18px calc(16px + env(safe-area-inset-bottom)); }
   .chips button, .who button { min-height: 44px; border-radius: 22px; padding: 8px 16px; font-size: 15px; } .feel button { min-height: 78px; } .link { min-height: 44px; } .btn { min-height: 46px; padding: 10px 16px; } label.check { min-height: 44px; align-items: center; } label.check input { width: 24px; height: 24px; margin: 0; } .places button { min-height: 46px; }
   textarea, input[type=text], input[type=date], input[type=number] { font-size: 16px; min-height: 46px; } textarea { height: 66px; }
-  #toast { width: max-content; max-width: calc(100% - 32px); bottom: calc(84px + env(safe-area-inset-bottom)); } #tip { display: none; }
+  @media (max-width: 385px) { .seg button { padding: 7px 8px; font-size: 14px; } }
+  #toast { width: max-content; max-width: calc(100% - 32px); bottom: auto; top: calc(var(--top, 130px) + 8px); } #tip { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

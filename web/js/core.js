@@ -13,7 +13,7 @@ export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigato
 export function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== null && v !== false) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'value' ? e.value = v : k === 'checked' ? e.checked = v : e.setAttribute(k, v === true ? '' : v);
-  e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e;
+  e.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return e;
 }
 export const chip = (label, on, act) => h('button', { type: 'button', 'aria-pressed': String(!!on), onclick: act }, label);
 const dots = () => Math.min(devicePixelRatio || 1, 3);
@@ -64,8 +64,8 @@ function frame(t) {
   if (last && fingers.matches && !view.cloth.grab && !move.cam && !move.sewing && t - last < 26) { move.raf = requestAnimationFrame(frame); return; }
   const passed = last ? Math.min(1, (t - last) / 1000) : 1 / 60, dt = Math.min(.05, passed); if (last) { perf.times.push(t - last); if (perf.times.length > 600) perf.times.shift(); } last = t;
   const a = performance.now(); let more = view.cloth.advance(dt, passed), cam = move.cam;
-  if (cam) { cam.t = Math.min(1, cam.t + dt / cam.d); const e = cam.t < .5 ? 4 * cam.t ** 3 : 1 - (-2 * cam.t + 2) ** 3 / 2, to = cam.follow ? cam.follow() : cam.to, z = Math.exp(Math.log(cam.from.s) + (Math.log(to.s) - Math.log(cam.from.s)) * e), k = Math.abs(to.s - cam.from.s) < .01 ? e : (1 / cam.from.s - 1 / z) / (1 / cam.from.s - 1 / to.s); view.cam = { s: z, x: cam.from.x + (to.x - cam.from.x) * k, y: cam.from.y + (to.y - cam.from.y) * k }; if (cam.t >= 1) { const done = cam.done; if (!cam.hold) move.cam = null; else cam.done = null; done?.(); } more = true; }
-  if (move.sewing) { move.sewing(dt); more = true; }
+  if (cam) { cam.t = Math.min(1, cam.t + passed / cam.d); const e = cam.t < .5 ? 4 * cam.t ** 3 : 1 - (-2 * cam.t + 2) ** 3 / 2, to = cam.follow ? cam.follow() : cam.to, z = Math.exp(Math.log(cam.from.s) + (Math.log(to.s) - Math.log(cam.from.s)) * e), k = Math.abs(to.s - cam.from.s) < .01 ? e : (1 / cam.from.s - 1 / z) / (1 / cam.from.s - 1 / to.s); view.cam = { s: z, x: cam.from.x + (to.x - cam.from.x) * k, y: cam.from.y + (to.y - cam.from.y) * k }; if (cam.t >= 1) { const done = cam.done; if (!cam.hold) move.cam = null; else cam.done = null; done?.(); } more = true; }
+  if (move.sewing) { move.sewing(passed); more = true; }
   dirty = false; view.render(); perf.frames++; perf.work = perf.work * .95 + (performance.now() - a) * .05;
   if ((more || dirty) && !move.raf) move.raf = requestAnimationFrame(frame); perf.running = !!move.raf;
 }
@@ -84,8 +84,8 @@ export const hooks = {};            // filled in by app.js: chrome, openDay, lis
 let toastTimer, back = null, watcher = null;
 export function say(text, ms = 4200) { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms); }
 export function open(title, kids, { bar = [], from = null } = {}) {
-  const p = $('panel'), was = p.hidden; if (was) back = document.activeElement;
-  $('pbody').replaceChildren(h('div', { class: 'bar' }, from && h('button', { onclick: from, 'aria-label': 'Back' }, '‹'), h('h2', { id: 'ptitle', tabindex: -1 }, title), ...bar, h('button', { onclick: () => close(), 'aria-label': 'Close' }, 'Close')), ...kids.flat().filter(Boolean));
+  const p = $('panel'), was = p.hidden; if (was) back = document.activeElement; $('toast').classList.remove('on');
+  $('pbody').replaceChildren(h('div', { class: 'bar' }, from && h('button', { onclick: from, 'aria-label': 'Back' }, '‹'), h('h2', { id: 'ptitle', tabindex: -1 }, title), ...bar, h('button', { onclick: () => close(), 'aria-label': 'Close' }, 'Close')), ...kids.flat(Infinity).filter(Boolean));
   p.hidden = false; p.scrollTop = 0; document.body.classList.add('open'); $('ptitle').focus({ preventScroll: true }); $('tip').hidden = true;
   if (was) { settle(); if ('CloseWatcher' in window) try { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; close(); }; } catch { /* the Close button is always there */ } }      // lets a phone's back gesture close the panel
 }
