@@ -9,7 +9,7 @@ const NOTES = {
   tired: ['Early to bed.', 'Long week.', 'Ran on coffee.'], worried: ['Waiting on a phone call.', 'Mind kept wandering back to it.'],
   sad: ['Missed them today.', 'Cried a little, felt better.'], frustrated: ['The printer won.', 'Said it wrong, will try again tomorrow.'],
 };
-export function sampleYear(year) {
+export function sampleYear(year, two) {
   const r = rng('sample year 7'), days = new Map(), count = daysIn(year), f = Object.keys(NOTES);
   const special = {
     41: ['birthday', 'A made-up friend turned 40', 'joyful'], 83: ['newjob', 'First day at the garden shop', 'good'], 152: ['moving', 'Keys to the blue house', 'joyful'],
@@ -32,5 +32,6 @@ export function sampleYear(year) {
     if (marks[n]) [e.mark, e.feeling] = marks[n];
     days.set(n, e);
   }
-  return { year, entries: days, sobriety: { start: dateOf(year, start), show: true } };
+  let second = null; if (two) { second = new Map(); for (const [n, e] of days) if (r() < .72) second.set(e.date, { ...e, feeling: f[Math.floor(r() ** 1.5 * 8)], filled: [Object.values(e.filled)[0] === 'work' ? 'family' : 'rest'], note: '', milestone: null, mend: false, mark: n % 61 === 0 ? 'remember' : null }); }
+  return { year, entries: days, second, sobriety: { start: dateOf(year, start), show: true } };
 }

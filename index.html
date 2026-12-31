@@ -2,28 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Year Quilt</title>
-<link rel="icon" href="icon.png">
+<meta name="description" content="A quilt that grows one square every day.">
+<meta name="theme-color" content="#17302a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Year Quilt">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
-<canvas id="cloth" tabindex="0" role="application" aria-label="Your quilt. Use the arrow keys to move from square to square, and Enter to open one."></canvas>
+<canvas id="cloth" tabindex="0" role="application" aria-label="Your quilt, hanging. Use the arrow keys to move from square to square, and Enter to open one. The List view has every day as a button."></canvas>
+<canvas id="flat" tabindex="0" role="application" aria-label="Your quilt, laid flat. Use the arrow keys to move from square to square, Enter to open one, plus and minus to zoom." hidden></canvas>
+<main id="list" aria-label="Every day, as a list" hidden></main>
 <canvas id="sewing" aria-hidden="true"></canvas>
-<header>
+<header id="head">
   <h1>Year Quilt</h1>
   <nav id="years" aria-label="Which year"><button id="yback" aria-label="Year before">&lsaquo;</button><span id="year"></span><button id="ynext" aria-label="Year after">&rsaquo;</button></nav>
   <p id="now"></p>
   <span class="gap"></span>
+  <div id="whose" class="seg" role="group" aria-label="Whose squares" hidden><button data-who="family">Family</button><button data-who="mine">Just mine</button></div>
+  <div id="views" class="seg" role="group" aria-label="How to look at it"><button data-view="cloth">Hanging</button><button data-view="flat">Flat</button><button data-view="list">List</button></div>
   <button id="sampleBtn" class="plain">See a sample year</button>
-  <button id="settingsBtn" class="plain">Settings</button>
+  <button id="colorsBtn" class="plain">Colors</button>
+  <button id="moreBtn" class="plain">More</button>
 </header>
 <div id="banner" hidden><b>Sample year.</b> <span>Every day here is made up. Your own quilt is safe and separate.</span> <button id="leaveSample">Back to my quilt</button></div>
-<div id="dock"><p id="hint"></p><div><button id="todayBtn" class="main"></button><button id="yesterdayBtn" class="plain">Add yesterday</button></div></div>
+<div id="zoom" role="group" aria-label="Zoom" hidden><button id="zin" aria-label="Closer">+</button><button id="zout" aria-label="Farther">&minus;</button><button id="zall">All</button></div>
+<div id="dock"><p id="hint"></p><div><button id="todayBtn" class="main"></button><button id="yesterdayBtn" class="plain">Add yesterday</button><button id="installBtn" class="plain" hidden>Put this on your phone</button></div></div>
 <div id="tip" hidden></div>
 <aside id="panel" hidden aria-labelledby="ptitle"><div id="pbody"></div></aside>
 <p id="toast" role="status" aria-live="polite"></p>
+<p id="spoken" class="unseen" role="status" aria-live="polite"></p>
 <noscript>Year Quilt needs JavaScript to draw the quilt.</noscript>
 </body>
 </html>
