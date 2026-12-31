@@ -43,7 +43,7 @@ export class Cloth {
     this.v.fill(0);
   }
   wake() { this.awake = true; this.still = 0; this.quiet = 0; }
-  settle(seconds) { for (let i = 0, n = seconds / STEP; i < n; i++) this.step(5); this.v.fill(0); }
+  settle(seconds) { for (let i = 0, n = seconds / STEP; i < n; i++) this.step(5); this.v.fill(0); this.rest = this.p.slice(); }
   gust(power) { this.breeze = power; this.wake(); }
   push(x, y, r, fx, fy, fz) {                                          // a puff of air at a spot
     const { p, v, w } = this;
@@ -58,7 +58,7 @@ export class Cloth {
   }
   drop() { const g = this.grab; if (!g) return; this.w[g.i] = g.w; this.grab = null; this.wake(); }
   step(damp) {
-    const { p, o, v, w, la, lb, ll, lk, grab } = this, dt = STEP, N = w.length, keep = Math.exp(-damp * dt), keepZ = Math.exp(-(damp + .5) * dt), t = this.time += dt, b = this.breeze;
+    const { p, o, v, w, la, lb, ll, lk, grab } = this, dt = STEP, N = w.length, keep = Math.exp(-damp * dt), keepZ = Math.exp(-(damp + .5) * dt), t = this.time += dt, b = this.breeze, home = this.rest && !grab ? Math.min(6, Math.max(0, this.quiet - .8) * 2.5) * dt : 0, h = this.rest;
     if (grab) {
       const i = grab.i * 3, e = 1 - Math.exp(-14 * dt), m = 40 * dt;   // follow the hand, but never teleport
       const to = [grab.x, grab.y, grab.z]; for (let a = 0; a < 3; a++) p[i + a] += Math.max(-m, Math.min(m, (to[a] - p[i + a]) * e));
@@ -67,13 +67,13 @@ export class Cloth {
       if (!w[i]) { o[j] = p[j]; o[j + 1] = p[j + 1]; o[j + 2] = p[j + 2]; continue; }
       v[j] *= keep; v[j + 1] = v[j + 1] * keep - 22 * dt; v[j + 2] *= keepZ;
       if (b > .001) { const x = p[j], y = p[j + 1]; v[j + 2] += b * dt * (Math.sin(t * 1.9 - x * .33 + y * .12) + .55 * Math.sin(t * 3.1 - x * .7 - y * .35)) * (.25 - y * .05); v[j] += b * dt * .3 * Math.sin(t * 1.3 + y * .1); }
+      if (home) { v[j] += (h[j] - p[j]) * home; v[j + 1] += (h[j + 1] - p[j + 1]) * home; v[j + 2] += (h[j + 2] - p[j + 2]) * home; }   // the folds remember how they hung
       o[j] = p[j]; o[j + 1] = p[j + 1]; o[j + 2] = p[j + 2];
       p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt;
       if (p[j + 2] < -.75) p[j + 2] = -.75;                           // the wall
     }
-    this.flip = !this.flip;
     for (let q = 0, M = la.length; q < M; q++) {
-      const k = this.flip ? q : M - 1 - q, a = la[k], c = lb[k], s = w[a] + w[c]; if (!s) continue;
+      const k = q, a = la[k], c = lb[k], s = w[a] + w[c]; if (!s) continue;
       const i = a * 3, j = c * 3, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
       const f = (d - ll[k]) / d * lk[k] / s, A = f * w[a], C = f * w[c];
       p[i] += dx * A; p[i + 1] += dy * A; p[i + 2] += dz * A; p[j] -= dx * C; p[j + 1] -= dy * C; p[j + 2] -= dz * C;
@@ -87,8 +87,8 @@ export class Cloth {
     this.quiet = this.grab ? 0 : this.quiet + dt; this.breeze *= Math.exp(-dt * .55);
     const damp = .9 + Math.min(7, Math.max(0, this.quiet - 2) * .9);  // the longer it's left alone, the calmer it gets
     while (this.acc >= STEP) { this.step(damp); this.acc -= STEP; }
-    let most = 0; const v = this.v; for (let j = 0; j < v.length; j++) { const a = Math.abs(v[j]); if (a > most) most = a; }
-    this.fastest = most; this.still = most < .06 && !this.grab ? this.still + dt : 0;
+    let sum = 0; const v = this.v; for (let j = 0; j < v.length; j++) sum += v[j] * v[j];
+    this.motion = Math.sqrt(sum / this.w.length); this.still = this.motion < .05 && !this.grab ? this.still + dt : 0;
     if (this.still > .4 || (this.quiet > 14 && !this.grab)) { this.awake = false; v.fill(0); }
     return this.awake;
   }
